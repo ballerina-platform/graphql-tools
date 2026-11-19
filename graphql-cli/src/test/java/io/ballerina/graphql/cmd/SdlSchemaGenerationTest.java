@@ -889,6 +889,24 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
         Assert.assertEquals(fileNames(outputPath), List.of(), licenseOutput);
     }
 
+    @Test(description = "Test that the types are ordered as Query, Mutation, Subscription and then by kind")
+    public void testTypesOrderedByKind() throws IOException {
+        Path outputPath = Files.createTempDirectory(this.tmpDir, "type-order");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+
+        String output = run(exitCaptor, recordingPrompt(new ArrayList<>(), "y"),
+                validService("service_12.bal"), "-o", outputPath.toString());
+
+        Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
+        List<String> typeHeaders = Files.readAllLines(outputPath.resolve("schema_library.graphql")).stream()
+                .filter(line -> line.matches("^(type|interface|input|enum|union|scalar) .*"))
+                .map(line -> line.replaceAll(" [{=].*", "").replaceAll(" implements .*", ""))
+                .toList();
+        Assert.assertEquals(typeHeaders, List.of("type Query", "type Mutation", "type Subscription", "interface Item",
+                "type Book", "type Author", "type Magazine", "input BookInput", "enum Genre", "union SearchResult",
+                "scalar Upload"), output);
+    }
+
     @DataProvider(name = "dryRunFlags")
     public Object[][] dryRunFlags() {
         return new Object[][]{{"--dry-run"}, {"-n"}};

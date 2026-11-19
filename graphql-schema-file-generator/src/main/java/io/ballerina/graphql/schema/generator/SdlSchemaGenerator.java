@@ -24,6 +24,8 @@ import io.ballerina.graphql.schema.diagnostic.SchemaDiagnosticMessages;
 import io.ballerina.graphql.schema.exception.SchemaGenerationException;
 import io.ballerina.graphql.schema.generator.GraphqlServiceFinder.GraphqlService;
 import io.ballerina.stdlib.graphql.commons.types.Schema;
+import io.ballerina.stdlib.graphql.commons.types.Type;
+import io.ballerina.stdlib.graphql.commons.types.TypeKind;
 import io.ballerina.stdlib.graphql.commons.utils.SdlSchemaStringGenerator;
 import org.apache.commons.io.FilenameUtils;
 
@@ -34,8 +36,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import static io.ballerina.graphql.schema.generator.GraphqlServiceFinder.formatBasePath;
@@ -49,6 +53,9 @@ public class SdlSchemaGenerator {
     private static final String ERROR_CANNOT_READ_SCHEMA_STRING = "Cannot read decoded schema string";
     private static final String ROOT_BASE_PATH = "/";
     private static final String UNIQUE_NAME_SEPARATOR = "_";
+    // The order the types are printed in after the root operation types (#6441).
+    private static final List<TypeKind> TYPE_KIND_ORDER = List.of(TypeKind.INTERFACE, TypeKind.OBJECT,
+            TypeKind.INPUT_OBJECT, TypeKind.ENUM, TypeKind.UNION, TypeKind.SCALAR);
 
     private SdlSchemaGenerator() {}
 
@@ -82,6 +89,7 @@ public class SdlSchemaGenerator {
         List<SdlSchema> outputs = new ArrayList<>();
         for (NamedService namedService : servicesToGenerate) {
             Schema schemaObject = decodeSchema(namedService.service().encodedSchema());
+            orderTypes(schemaObject);
             outputs.add(new SdlSchema(namedService.fileName(), SdlSchemaStringGenerator.generate(schemaObject)));
         }
         return outputs;
@@ -143,5 +151,28 @@ public class SdlSchemaGenerator {
             throw new SchemaGenerationException(SchemaDiagnosticMessages.SDL_SCHEMA_102, null,
                     ERROR_CANNOT_READ_SCHEMA_STRING);
         }
+    }
+
+    // The schema is printed in the order of its types, so they are ordered as Query, Mutation and Subscription
+    // first and then by kind. Types of the same kind keep the order the GraphQL compiler plugin added them in.
+    private static void orderTypes(Schema schema) {
+        Map<String, Type> types = schema.getTypes();
+        Map<String, Type> orderedTypes = new LinkedHashMap<>();
+        for (Type rootType : new Type[]{schema.getQueryType(), schema.getMutationType(),
+                schema.getSubscriptionType()}) {
+            if (rootType != null) {
+                orderedTypes.put(rootType.getName(), rootType);
+            }
+        }
+        for (TypeKind kind : TYPE_KIND_ORDER) {
+            types.forEach((name, type) -> {
+                if (type.getKind() == kind) {
+                    orderedTypes.putIfAbsent(name, type);
+                }
+            });
+        }
+        types.forEach(orderedTypes::putIfAbsent);
+        types.clear();
+        types.putAll(orderedTypes);
     }
 }
