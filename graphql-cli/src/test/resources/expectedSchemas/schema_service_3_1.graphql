@@ -2,6 +2,14 @@ type Query {
   person: Person!
 }
 
+type Mutation {
+  setName(name: String!): Person!
+}
+
+type Subscription {
+  messages: Int!
+}
+
 type Person {
   name: String!
   age: Int!
@@ -12,12 +20,4 @@ type Address {
   number: String!
   street: String!
   city: String!
-}
-
-type Mutation {
-  setName(name: String!): Person!
-}
-
-type Subscription {
-  messages: Int!
 }

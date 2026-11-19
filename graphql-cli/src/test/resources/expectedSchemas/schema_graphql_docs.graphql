@@ -34,6 +34,23 @@ type Query {
   planet: Planet
 }
 
+type Mutation {
+  """
+  Add new reviews.
+  Return the updated review values
+  """
+  createReview(
+    "Episode name"
+    episode: Episode!
+    """
+    Review of the episode.
+    
+    This should be an `input object` type value
+    """
+    reviewInput: ReviewInput!
+  ): Review!
+}
+
 interface Profile {
   "The name of the human"
   name(
@@ -72,6 +89,12 @@ interface Character implements Profile {
   ): String!
 }
 
+"Planet of the Human"
+interface Planet {
+  "The home planet of the human, or null if unknown"
+  homePlanet: String
+}
+
 "A humanoid creature from the Star Wars universe"
 type Human implements Profile & Character & Planet {
   """
@@ -93,6 +116,22 @@ type Human implements Profile & Character & Planet {
   appearsIn: [Episode!]!
 }
 
+""
+type Review {
+  "Number of stars"
+  stars: Int!
+  "The episode"
+  episode: Episode
+  commentary: String
+}
+
+"The review input type"
+input ReviewInput {
+  "Number of stars"
+  stars: Int!
+  commentary: String!
+}
+
 "Episodes of Starwars Series"
 enum Episode {
   "The episode jedi"
@@ -106,43 +145,4 @@ enum Episode {
   Check new lines in the documentation
   """
   NEWHOPE
-}
-
-""
-type Review {
-  "Number of stars"
-  stars: Int!
-  "The episode"
-  episode: Episode
-  commentary: String
-}
-
-"Planet of the Human"
-interface Planet {
-  "The home planet of the human, or null if unknown"
-  homePlanet: String
-}
-
-type Mutation {
-  """
-  Add new reviews.
-  Return the updated review values
-  """
-  createReview(
-    "Episode name"
-    episode: Episode!
-    """
-    Review of the episode.
-    
-    This should be an `input object` type value
-    """
-    reviewInput: ReviewInput!
-  ): Review!
-}
-
-"The review input type"
-input ReviewInput {
-  "Number of stars"
-  stars: Int!
-  commentary: String!
 }
