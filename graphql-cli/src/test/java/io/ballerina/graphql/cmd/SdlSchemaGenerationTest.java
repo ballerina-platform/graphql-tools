@@ -898,13 +898,29 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 validService("service_12.bal"), "-o", outputPath.toString());
 
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
-        List<String> typeHeaders = Files.readAllLines(outputPath.resolve("schema_library.graphql")).stream()
+        Assert.assertEquals(typeHeaders(outputPath.resolve("schema_library.graphql")), List.of("type Query",
+                "type Mutation", "type Subscription", "interface Item", "type Book", "type Author", "type Magazine",
+                "input BookInput", "enum Genre", "union SearchResult", "scalar Upload"), output);
+    }
+
+    @Test(description = "Test that Subscription comes right after Query when there is no Mutation")
+    public void testSubscriptionFollowsQueryWithoutMutation() throws IOException {
+        Path outputPath = Files.createTempDirectory(this.tmpDir, "type-order-no-mutation");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+
+        String output = run(exitCaptor, recordingPrompt(new ArrayList<>(), "y"),
+                validService("service_13.bal"), "-o", outputPath.toString());
+
+        Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
+        Assert.assertEquals(typeHeaders(outputPath.resolve("schema_news.graphql")), List.of("type Query",
+                "type Subscription", "type Article", "enum Topic"), output);
+    }
+
+    private static List<String> typeHeaders(Path schemaFile) throws IOException {
+        return Files.readAllLines(schemaFile).stream()
                 .filter(line -> line.matches("^(type|interface|input|enum|union|scalar) .*"))
                 .map(line -> line.replaceAll(" [{=].*", "").replaceAll(" implements .*", ""))
                 .toList();
-        Assert.assertEquals(typeHeaders, List.of("type Query", "type Mutation", "type Subscription", "interface Item",
-                "type Book", "type Author", "type Magazine", "input BookInput", "enum Genre", "union SearchResult",
-                "scalar Upload"), output);
     }
 
     @DataProvider(name = "dryRunFlags")
