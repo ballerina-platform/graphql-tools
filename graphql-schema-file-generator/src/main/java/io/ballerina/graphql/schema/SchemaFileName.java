@@ -28,11 +28,6 @@ import java.util.stream.Collectors;
  */
 public final class SchemaFileName {
 
-    /**
-     * Separates a base path from the number added when two services have the same base path.
-     */
-    public static final String DUPLICATE_SEPARATOR = ".";
-
     private static final String PREFIX = "schema_";
     private static final String EXTENSION = ".graphql";
     private static final String PATH_SEPARATOR = "/";
@@ -43,21 +38,22 @@ public final class SchemaFileName {
     }
 
     /**
-     * Builds the schema file name of a service.
+     * Builds the schema file name of a service from its base path and listener, so the name doesn't depend on
+     * the order of the services.
      *
-     * @param balFilePath the path of the Ballerina file that holds the service
-     * @param serviceName the base path of the service, with a number added if another service has the same one
+     * @param balFilePath  the path of the Ballerina file that holds the service
+     * @param basePath     the base path of the service, empty for the root path and for a service object
+     * @param listenerName the port or listener name of the service, empty if there is none
      * @return the schema file name
      */
-    public static String of(String balFilePath, String serviceName) {
-        String name;
-        if (serviceName.isBlank()) {
-            name = FilenameUtils.removeExtension(balFilePath);
-        } else if (serviceName.startsWith(DUPLICATE_SEPARATOR)) {
-            name = FilenameUtils.removeExtension(balFilePath) + serviceName;
-        } else {
-            String basePath = serviceName.startsWith(PATH_SEPARATOR) ? serviceName.substring(1) : serviceName;
-            name = basePath.replaceAll(PATH_SEPARATOR, WORD_SEPARATOR);
+    public static String of(String balFilePath, String basePath, String listenerName) {
+        if (basePath.isBlank()) {
+            return PREFIX + normalize(FilenameUtils.removeExtension(balFilePath)) + EXTENSION;
+        }
+        String path = basePath.startsWith(PATH_SEPARATOR) ? basePath.substring(1) : basePath;
+        String name = path.replaceAll(PATH_SEPARATOR, WORD_SEPARATOR);
+        if (!listenerName.isBlank()) {
+            name = name + WORD_SEPARATOR + listenerName;
         }
         return PREFIX + normalize(name) + EXTENSION;
     }

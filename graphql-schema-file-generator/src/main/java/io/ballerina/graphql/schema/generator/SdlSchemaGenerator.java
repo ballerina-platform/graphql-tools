@@ -96,22 +96,13 @@ public class SdlSchemaGenerator {
     }
 
     // Every service is named before --service filters them, so a service gets the same file name in a filtered run
-    // as in a full run, and writing one service can't overwrite the schema of another. The services keep the order
-    // they are found in, so the same service gets the added number on every run.
+    // as in a full run, and writing one service can't overwrite the schema of another.
     private static List<NamedService> nameServices(List<GraphqlService> services) {
         List<NamedService> namedServices = new ArrayList<>();
-        Set<String> usedServiceNames = new HashSet<>();
         Set<String> usedFileNames = new HashSet<>();
-        int duplicateCount = 0;
         for (GraphqlService service : services) {
-            String serviceName = service.basePath();
-            if (usedServiceNames.contains(serviceName)) {
-                duplicateCount += 1;
-                serviceName = getUpdatedServiceName(serviceName, duplicateCount);
-            }
-            usedServiceNames.add(serviceName);
-            String fileName = uniqueFileName(SchemaFileName.of(service.filePath(), serviceName), usedFileNames);
-            namedServices.add(new NamedService(fileName, service));
+            String fileName = SchemaFileName.of(service.filePath(), service.basePath(), service.listenerName());
+            namedServices.add(new NamedService(uniqueFileName(fileName, usedFileNames), service));
         }
         return namedServices;
     }
@@ -119,8 +110,9 @@ public class SdlSchemaGenerator {
     private record NamedService(String fileName, GraphqlService service) {
     }
 
-    // Different base paths can give the same file name, e.g. "/" in main.bal and "/main", and names that differ only
-    // in case are the same file on some file systems. A number is added until the name is free, so no schema is lost.
+    // Two services can still get the same file name, e.g. "/" in main.bal and "/main", or the same base path and
+    // listener in two files, and names that differ only in case are the same file on some file systems. A number is
+    // added until the name is free, in the order the services are found, so no schema is lost.
     private static String uniqueFileName(String fileName, Set<String> usedFileNames) {
         String baseName = FilenameUtils.removeExtension(fileName);
         String extension = FilenameUtils.EXTENSION_SEPARATOR + FilenameUtils.getExtension(fileName);
@@ -129,14 +121,6 @@ public class SdlSchemaGenerator {
             uniqueName = baseName + UNIQUE_NAME_SEPARATOR + number + extension;
         }
         return uniqueName;
-    }
-
-    private static String getUpdatedServiceName(String serviceName, int duplicateCount) {
-        if (serviceName.isBlank()) {
-            return SchemaFileName.DUPLICATE_SEPARATOR + duplicateCount;
-        } else {
-            return serviceName + SchemaFileName.DUPLICATE_SEPARATOR + duplicateCount;
-        }
     }
 
     private static Schema decodeSchema(String encodedSchema) throws SchemaGenerationException {

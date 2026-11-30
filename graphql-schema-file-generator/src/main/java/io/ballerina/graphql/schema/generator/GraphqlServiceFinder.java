@@ -23,15 +23,24 @@ import io.ballerina.compiler.api.symbols.ServiceDeclarationSymbol;
 import io.ballerina.compiler.api.symbols.Symbol;
 import io.ballerina.compiler.api.symbols.SymbolKind;
 import io.ballerina.compiler.syntax.tree.AnnotationNode;
+import io.ballerina.compiler.syntax.tree.BasicLiteralNode;
+import io.ballerina.compiler.syntax.tree.ExplicitNewExpressionNode;
 import io.ballerina.compiler.syntax.tree.ExpressionNode;
+import io.ballerina.compiler.syntax.tree.FunctionArgumentNode;
+import io.ballerina.compiler.syntax.tree.ImplicitNewExpressionNode;
 import io.ballerina.compiler.syntax.tree.MappingConstructorExpressionNode;
 import io.ballerina.compiler.syntax.tree.MappingFieldNode;
 import io.ballerina.compiler.syntax.tree.MetadataNode;
 import io.ballerina.compiler.syntax.tree.ModulePartNode;
 import io.ballerina.compiler.syntax.tree.ModuleVariableDeclarationNode;
+import io.ballerina.compiler.syntax.tree.NamedArgumentNode;
 import io.ballerina.compiler.syntax.tree.Node;
 import io.ballerina.compiler.syntax.tree.ObjectConstructorExpressionNode;
+import io.ballerina.compiler.syntax.tree.ParenthesizedArgList;
+import io.ballerina.compiler.syntax.tree.PositionalArgumentNode;
+import io.ballerina.compiler.syntax.tree.QualifiedNameReferenceNode;
 import io.ballerina.compiler.syntax.tree.ServiceDeclarationNode;
+import io.ballerina.compiler.syntax.tree.SimpleNameReferenceNode;
 import io.ballerina.compiler.syntax.tree.SyntaxKind;
 import io.ballerina.graphql.schema.SchemaProject;
 import io.ballerina.graphql.schema.SchemaProject.SchemaDocument;
@@ -54,6 +63,9 @@ final class GraphqlServiceFinder {
 
     private static final String ROOT_BASE_PATH = "/";
     private static final String NO_BASE_PATH = "";
+    private static final String NO_LISTENER_NAME = "";
+    // The parameter of graphql:Listener that takes the port or the HTTP listener.
+    private static final String LISTEN_TO_PARAMETER = "listenTo";
     private static final String SCHEMA_STRING_FIELD = "schemaString";
     private static final String SERVICE_CONFIG_IDENTIFIER = "ServiceConfig";
     private static final String ERROR_MISSING_ANNOTATION = "Annotation is missing in GraphQL service";
@@ -65,11 +77,13 @@ final class GraphqlServiceFinder {
      * A GraphQL service found in the file.
      *
      * @param basePath      the base path, empty for the root path and for a service object
+     * @param listenerName  the port or listener name written in the service declaration, empty if there is none
      * @param encodedSchema the encoded schema the GraphQL compiler plugin added to the service
      * @param serviceObject whether the service is a service object assigned to a module-level variable
      * @param filePath      the path of the Ballerina file that holds the service
      */
-    record GraphqlService(String basePath, String encodedSchema, boolean serviceObject, String filePath) {
+    record GraphqlService(String basePath, String listenerName, String encodedSchema, boolean serviceObject,
+                          String filePath) {
     }
 
     private GraphqlServiceFinder() {
@@ -98,14 +112,14 @@ final class GraphqlServiceFinder {
             if (member.kind() == SyntaxKind.SERVICE_DECLARATION) {
                 ServiceDeclarationNode serviceNode = (ServiceDeclarationNode) member;
                 if (isGraphqlService(serviceNode, document.semanticModel())) {
-                    services.add(new GraphqlService(getBasePath(serviceNode),
+                    services.add(new GraphqlService(getBasePath(serviceNode), getListenerName(serviceNode),
                             getSchemaString(serviceNode, document.semanticModel()), false, filePath));
                 }
             } else if (member.kind() == SyntaxKind.MODULE_VAR_DECL) {
                 Optional<ObjectConstructorExpressionNode> serviceObject =
                         getServiceObject((ModuleVariableDeclarationNode) member);
                 if (serviceObject.isPresent()) {
-                    services.add(new GraphqlService(NO_BASE_PATH,
+                    services.add(new GraphqlService(NO_BASE_PATH, NO_LISTENER_NAME,
                             getSchemaString(serviceObject.get(), document.semanticModel()), true, filePath));
                 }
             }
@@ -152,6 +166,53 @@ final class GraphqlServiceFinder {
             basePath.append(removeEscapeCharacter(pathNode.toString()));
         }
         return formatBasePath(basePath.toString().trim());
+    }
+
+    // The schema is generated without running the service, so the port is named as it is written: a literal port by
+    // its value, and a variable or a listener by its name. A GraphQL service has only one listener.
+    private static String getListenerName(ServiceDeclarationNode serviceNode) {
+        if (serviceNode.expressions().isEmpty()) {
+            return NO_LISTENER_NAME;
+        }
+        return getListenerName(serviceNode.expressions().get(0)).orElse(NO_LISTENER_NAME);
+    }
+
+    private static Optional<String> getListenerName(ExpressionNode listener) {
+        return switch (listener.kind()) {
+            case EXPLICIT_NEW_EXPRESSION ->
+                    getListenTo(((ExplicitNewExpressionNode) listener).parenthesizedArgList())
+                            .flatMap(GraphqlServiceFinder::getName);
+            case IMPLICIT_NEW_EXPRESSION -> ((ImplicitNewExpressionNode) listener).parenthesizedArgList()
+                    .flatMap(GraphqlServiceFinder::getListenTo)
+                    .flatMap(GraphqlServiceFinder::getName);
+            default -> getName(listener);
+        };
+    }
+
+    // The port or HTTP listener is the first argument, or the listenTo argument when it is passed by name.
+    private static Optional<ExpressionNode> getListenTo(ParenthesizedArgList argumentList) {
+        for (FunctionArgumentNode argument : argumentList.arguments()) {
+            if (argument.kind() == SyntaxKind.POSITIONAL_ARG) {
+                return Optional.of(((PositionalArgumentNode) argument).expression());
+            }
+            if (argument.kind() == SyntaxKind.NAMED_ARG) {
+                NamedArgumentNode namedArgument = (NamedArgumentNode) argument;
+                if (LISTEN_TO_PARAMETER.equals(namedArgument.argumentName().name().text())) {
+                    return Optional.of(namedArgument.expression());
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<String> getName(ExpressionNode expression) {
+        return switch (expression.kind()) {
+            case NUMERIC_LITERAL -> Optional.of(((BasicLiteralNode) expression).literalToken().text().trim());
+            case SIMPLE_NAME_REFERENCE -> Optional.of(((SimpleNameReferenceNode) expression).name().text());
+            case QUALIFIED_NAME_REFERENCE ->
+                    Optional.of(((QualifiedNameReferenceNode) expression).identifier().text());
+            default -> Optional.empty();
+        };
     }
 
     private static String getSchemaString(ServiceDeclarationNode serviceNode, SemanticModel semanticModel)
