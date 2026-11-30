@@ -186,11 +186,13 @@ This will generate a Ballerina module (project_name) corresponding to each Graph
 
 ### Setting Up the Prerequisites
 
-1. Download and install Java SE Development Kit (JDK) version 21. You can install either [OpenJDK](https://adoptopenjdk.net/) or [Oracle](https://www.oracle.com/java/technologies/downloads/).
+1. Download and install Java SE Development Kit (JDK) version 25. You can install either [OpenJDK](https://adoptopenjdk.net/) or [Oracle](https://www.oracle.com/java/technologies/downloads/).
 
    > **Note:** Set the JAVA_HOME environment variable to the path name of the directory into which you installed JDK.
 
-2. Export GitHub Personal access token with read package permissions as follows,
+2. Download and install [Ballerina](https://ballerina.io/downloads/) 2201.14.x, which the tool needs to run.
+
+3. Export GitHub Personal access token with read package permissions as follows,
    ```
    export packageUser=<Username>
    export packagePAT=<Personal access token>
