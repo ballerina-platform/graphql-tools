@@ -155,7 +155,10 @@ public class SdlSchemaGenerator {
                 }
             });
         }
+        // Keeps any kind not in TYPE_KIND_ORDER. The root types are already placed first by the loop above.
         types.forEach(orderedTypes::putIfAbsent);
+        // Schema has no setter for its types, and addType creates a new type, so the map is reordered in place.
+        // It is a LinkedHashMap in graphql-commons, and the schema is decoded for this service only.
         types.clear();
         types.putAll(orderedTypes);
     }
