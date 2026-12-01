@@ -20,8 +20,14 @@ type Config record {|
     int port;
 |};
 
+class Settings {
+    function getPort() returns int => 9102;
+}
+
 configurable int port = 9090;
 configurable Config config = {port: 9095};
+configurable int 'from = 9100;
+final Settings settings = new;
 
 function getPort() returns int|error => 9097;
 
@@ -51,4 +57,16 @@ service /gql on new graphql:Listener((9098)) {
 
 service /multiplied on new graphql:Listener(port * 2) {
     resource function get multipliedPort() returns string => "port * 2";
+}
+
+service /escaped on new graphql:Listener('from) {
+    resource function get escapedPort() returns string => "'from";
+}
+
+service /hex on new graphql:Listener(0x2385) {
+    resource function get hexPort() returns string => "0x2385";
+}
+
+service /method on new graphql:Listener(settings.getPort()) {
+    resource function get methodPort() returns string => "settings.getPort()";
 }

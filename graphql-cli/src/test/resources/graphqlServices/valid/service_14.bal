@@ -49,6 +49,14 @@ service /computed on new graphql:Listener(true ? 9096 : 9097) {
     resource function get computedPort() returns string => "computed";
 }
 
+service "/quoted" on new graphql:Listener(9100) {
+    resource function get quotedPath() returns string => "quoted";
+}
+
+service /nested/path/v1 on new graphql:Listener(9101) {
+    resource function get nestedPath() returns string => "nested";
+}
+
 service /café on new graphql:Listener(9098) {
     resource function get accentedPath() returns string => "café";
 }

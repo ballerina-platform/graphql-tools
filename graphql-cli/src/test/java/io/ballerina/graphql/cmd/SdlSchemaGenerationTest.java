@@ -931,7 +931,8 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
         Assert.assertEquals(fileNames(outputPath), List.of("schema_api_gql.graphql", "schema_café_9098.graphql",
                 "schema_computed.graphql", "schema_graphql_9090.graphql", "schema_graphql_gql.graphql",
                 "schema_graphql_port1.graphql", "schema_graphql_rest.graphql", "schema_named_9095.graphql",
-                "schema_книги_9099.graphql"), output);
+                "schema_nested_path_v1_9101.graphql", "schema_quoted_9100.graphql", "schema_книги_9099.graphql"),
+                output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_graphql_9090.graphql")).contains("literalPort"),
                 output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_graphql_port1.graphql"))
@@ -952,9 +953,10 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 validService("service_17.bal"), "-o", outputPath.toString());
 
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
-        Assert.assertEquals(fileNames(outputPath), List.of("schema_gql_9098.graphql", "schema_gql_config_port.graphql",
-                "schema_gql_getPort.graphql", "schema_gql_port.graphql", "schema_gql_port_minus_1.graphql",
-                "schema_gql_port_plus_1.graphql", "schema_multiplied.graphql"), output);
+        Assert.assertEquals(fileNames(outputPath), List.of("schema_escaped_from.graphql", "schema_gql_9098.graphql",
+                "schema_gql_config_port.graphql", "schema_gql_getPort.graphql", "schema_gql_port.graphql",
+                "schema_gql_port_minus_1.graphql", "schema_gql_port_plus_1.graphql", "schema_hex_0x2385.graphql",
+                "schema_method.graphql", "schema_multiplied.graphql"), output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_gql_port_plus_1.graphql")).contains("plusPort"),
                 output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_gql_config_port.graphql"))
@@ -962,7 +964,9 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_gql_getPort.graphql")).contains("functionPort"),
                 output);
         Assert.assertTrue(output.contains(unnamedPortWarning("/multiplied", "schema_multiplied.graphql")), output);
-        Assert.assertEquals(output.split("Warning:", -1).length - 1, 1, output);
+        // A method call has no name the file can be named after, unlike a function call.
+        Assert.assertTrue(output.contains(unnamedPortWarning("/method", "schema_method.graphql")), output);
+        Assert.assertEquals(output.split("Warning:", -1).length - 1, 2, output);
     }
 
     @Test(description = "Test that the success message lists the path of each written schema file")
