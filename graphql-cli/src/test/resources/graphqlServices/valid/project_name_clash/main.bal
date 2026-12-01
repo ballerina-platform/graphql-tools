@@ -16,8 +16,8 @@
 
 import ballerina/graphql;
 
-// A root service is named after its file, so it gets the same file name as /main in other.bal.
-service / on new graphql:Listener(9090) {
+// A root service on a port with no name is named after its file, so it gets the same file name as /main in other.bal.
+service / on new graphql:Listener(9089 + 1) {
     resource function get rootField() returns string {
         return "root";
     }

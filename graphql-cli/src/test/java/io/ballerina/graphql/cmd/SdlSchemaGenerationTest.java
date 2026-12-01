@@ -53,15 +53,15 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 {"service_1.bal", "schema_graphql.graphql", "schema_graphql_9000.graphql"},
                 {"project_1", "schema_graphql.graphql", "schema_project_9000.graphql"},
                 {"service_2.bal", "schema_service_gql.graphql", "schema_service_gql_4000.graphql"},
-                {"service_3.bal", "schema_service_3.graphql", "schema_service_3.graphql"},
-                {"service_3.bal", "schema_service_3_1.graphql", "schema_service_3_1.graphql"},
-                {"service_3.bal", "schema_service_3_2.graphql", "schema_service_3_2.graphql"},
-                {"service_4.bal", "schema_service_4.graphql", "schema_service_4.graphql"},
-                {"service_4.bal", "schema_service_4_1.graphql", "schema_service_4_1.graphql"},
-                {"service_4.bal", "schema_service_4_2.graphql", "schema_service_4_2.graphql"},
-                {"project_2", "schema_service_4.graphql", "schema_main.graphql"},
-                {"project_2", "schema_service_4_1.graphql", "schema_main_1.graphql"},
-                {"project_2", "schema_service_4_2.graphql", "schema_main_2.graphql"},
+                {"service_3.bal", "schema_service_3.graphql", "schema_9000.graphql"},
+                {"service_3.bal", "schema_service_3_1.graphql", "schema_9001.graphql"},
+                {"service_3.bal", "schema_service_3_2.graphql", "schema_9002.graphql"},
+                {"service_4.bal", "schema_service_4.graphql", "schema_9090.graphql"},
+                {"service_4.bal", "schema_service_4_1.graphql", "schema_service_4.graphql"},
+                {"service_4.bal", "schema_service_4_2.graphql", "schema_9092.graphql"},
+                {"project_2", "schema_service_4.graphql", "schema_9090.graphql"},
+                {"project_2", "schema_service_4_1.graphql", "schema_main.graphql"},
+                {"project_2", "schema_service_4_2.graphql", "schema_9092.graphql"},
                 {"project_3", "schema_books.graphql", "schema_books_9090.graphql"},
                 {"project_3/modules/orders", "schema_orders.graphql", "schema_orders_9091.graphql"},
                 {"service_6.bal", "schema_service_6.graphql", "schema_service_6.graphql"},
@@ -620,8 +620,8 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 outputPath.toString());
 
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
-        Assert.assertEquals(fileNames(outputPath), List.of("schema_books_9090.graphql", "schema_main.graphql",
-                "schema_reviews.graphql"), output);
+        Assert.assertEquals(fileNames(outputPath), List.of("schema_9092.graphql", "schema_9093.graphql",
+                "schema_books_9090.graphql"), output);
     }
 
     @Test(description = "Test that a package linked as modules/<name> outside a package is generated from the real "
@@ -638,8 +638,8 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 outputPath.toString());
 
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
-        Assert.assertEquals(fileNames(outputPath), List.of("schema_books_9090.graphql", "schema_main.graphql",
-                "schema_reviews.graphql"), output);
+        Assert.assertEquals(fileNames(outputPath), List.of("schema_9092.graphql", "schema_9093.graphql",
+                "schema_books_9090.graphql"), output);
     }
 
     @Test(description = "Test that \"..\" after a symbolic link goes up from the real directory of the link, so the "
@@ -659,8 +659,8 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 workDir.resolve(Paths.get("link", "..", "proj")).toString(), "-o", outputPath.toString());
 
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
-        Assert.assertEquals(fileNames(outputPath), List.of("schema_books_9090.graphql", "schema_main.graphql",
-                "schema_reviews.graphql"), output);
+        Assert.assertEquals(fileNames(outputPath), List.of("schema_9092.graphql", "schema_9093.graphql",
+                "schema_books_9090.graphql"), output);
     }
 
     @Test(description = "Test that a package is generated without its test services, even when a test file has errors")
@@ -796,8 +796,7 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
         Assert.assertEquals(fileNames(outputPath), List.of("schema_orders_9091.graphql"), output);
     }
 
-    @Test(description = "Test that the services in every file of the default module are generated, and that a root "
-            + "service is named after its own file")
+    @Test(description = "Test that the services in every file of the default module are generated")
     public void testPackageInputReadsEveryFile() throws IOException {
         Path outputPath = Files.createTempDirectory(this.tmpDir, "every-file");
         ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
@@ -807,9 +806,9 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
 
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
         Assert.assertEquals(fileNames(outputPath),
-                List.of("schema_books_9090.graphql", "schema_main.graphql", "schema_reviews.graphql"), output);
-        Assert.assertTrue(Files.readString(outputPath.resolve("schema_main.graphql")).contains("greeting"), output);
-        Assert.assertTrue(Files.readString(outputPath.resolve("schema_reviews.graphql")).contains("stars"), output);
+                List.of("schema_9092.graphql", "schema_9093.graphql", "schema_books_9090.graphql"), output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_9092.graphql")).contains("greeting"), output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_9093.graphql")).contains("stars"), output);
     }
 
     @Test(description = "Test that the service flag picks one service out of a package")
@@ -938,6 +937,20 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 .contains("httpListener"), output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_graphql_gql.graphql"))
                 .contains("listenerVariable"), output);
+    }
+
+    @Test(description = "Test that a root service schema file is named after the port or listener only")
+    public void testRootServiceNamedAfterListener() throws IOException {
+        Path outputPath = Files.createTempDirectory(this.tmpDir, "root-names");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+
+        String output = run(exitCaptor, recordingPrompt(new ArrayList<>(), "y"),
+                validService("service_15.bal"), "-o", outputPath.toString());
+
+        Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
+        Assert.assertEquals(fileNames(outputPath), List.of("schema_9090.graphql", "schema_gql.graphql"), output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_9090.graphql")).contains("books"), output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_gql.graphql")).contains("authors"), output);
     }
 
     @Test(description = "Test that --service writes every service on the base path, each to its own file")

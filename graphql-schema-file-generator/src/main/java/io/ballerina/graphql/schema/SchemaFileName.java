@@ -20,7 +20,9 @@ package io.ballerina.graphql.schema;
 
 import org.apache.commons.io.FilenameUtils;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.stream.Collectors;
 
 /**
@@ -47,14 +49,17 @@ public final class SchemaFileName {
      * @return the schema file name
      */
     public static String of(String balFilePath, String basePath, String listenerName) {
-        if (basePath.isBlank()) {
-            return PREFIX + normalize(FilenameUtils.removeExtension(balFilePath)) + EXTENSION;
-        }
+        List<String> parts = new ArrayList<>();
         String path = basePath.startsWith(PATH_SEPARATOR) ? basePath.substring(1) : basePath;
-        String name = path.replaceAll(PATH_SEPARATOR, WORD_SEPARATOR);
-        if (!listenerName.isBlank()) {
-            name = name + WORD_SEPARATOR + listenerName;
+        if (!path.isBlank()) {
+            parts.add(path.replaceAll(PATH_SEPARATOR, WORD_SEPARATOR));
         }
+        if (!listenerName.isBlank()) {
+            parts.add(listenerName);
+        }
+        // Only a service with neither, such as a root service on a port with no name, is named after its file.
+        String name = parts.isEmpty() ? FilenameUtils.removeExtension(balFilePath)
+                : String.join(WORD_SEPARATOR, parts);
         return PREFIX + normalize(name) + EXTENSION;
     }
 
