@@ -1010,12 +1010,6 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
         Assert.assertFalse(output.contains("Warning:"), output);
     }
 
-    private static String unnamedPortWarning(String basePath, String fileName) {
-        return String.format("Warning: The port of service '%s' is an expression, which is an anti-pattern in "
-                + "Ballerina, so its schema file name '%s' can change when the services change. Define the port as a "
-                + "configurable or a variable to give it a stable name.", basePath, fileName);
-    }
-
     @Test(description = "Test that module prefixes and function arguments are kept in the file names, so services "
             + "on the same base path don't clash")
     public void testFileNameKeepsModulePrefixAndArguments() throws IOException {
@@ -1082,13 +1076,6 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
         Assert.assertEquals(fileNames(outputPath), List.of("schema_graphql_9090.graphql",
                 "schema_graphql_gql.graphql", "schema_graphql_port1.graphql", "schema_graphql_rest.graphql"), output);
-    }
-
-    private static List<String> typeHeaders(Path schemaFile) throws IOException {
-        return Files.readAllLines(schemaFile).stream()
-                .filter(line -> line.matches("^(type|interface|input|enum|union|scalar) .*"))
-                .map(line -> line.replaceAll(" [{=].*", "").replaceAll(" implements .*", ""))
-                .toList();
     }
 
     @DataProvider(name = "dryRunFlags")
@@ -1217,5 +1204,18 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
 
     private static Path displayPath(Path filePath) {
         return Path.of("").toAbsolutePath().relativize(filePath.toAbsolutePath());
+    }
+
+    private static List<String> typeHeaders(Path schemaFile) throws IOException {
+        return Files.readAllLines(schemaFile).stream()
+                .filter(line -> line.matches("^(type|interface|input|enum|union|scalar) .*"))
+                .map(line -> line.replaceAll(" [{=].*", "").replaceAll(" implements .*", ""))
+                .toList();
+    }
+
+    private static String unnamedPortWarning(String basePath, String fileName) {
+        return String.format("Warning: The port of service '%s' is an expression, which is an anti-pattern in "
+                + "Ballerina, so its schema file name '%s' can change when the services change. Define the port as a "
+                + "configurable or a variable to give it a stable name.", basePath, fileName);
     }
 }
