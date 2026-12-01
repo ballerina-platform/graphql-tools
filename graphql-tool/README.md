@@ -8,6 +8,8 @@ The `bal graphql` tool works in both directions between GraphQL and Ballerina:
 
 Service and client generation are configured with a `balGraphQL.toml` file.
 
+> **Note:** The tool needs Ballerina 2201.14.x or later.
+
 ```
 bal graphql <service.bal | package-directory | module-directory>
             [-o | --output <output>]
