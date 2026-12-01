@@ -148,8 +148,9 @@ public class GraphqlCmd implements BLauncherCmd {
             "Directory to write the generated files to. Defaults to the current directory. For client and service "
                     + "generation, it must be the root of a Ballerina package.";
     private static final String SERVICE_DESCRIPTION =
-            "Base path of the service to generate the schema for, e.g. /graphql or / for the root path. Defaults to "
-                    + "all GraphQL services in the input file or module.";
+            "Base path of the services to generate schemas for, e.g. /graphql or / for the root path. Every "
+                    + "service with that base path is generated. Defaults to all GraphQL services in the input file "
+                    + "or module.";
     private static final String MODE_DESCRIPTION =
             "Operation mode for a balGraphQL.toml file: client or service. Inferred from the file when not " +
                     "given: client when documents are configured, otherwise service.";
