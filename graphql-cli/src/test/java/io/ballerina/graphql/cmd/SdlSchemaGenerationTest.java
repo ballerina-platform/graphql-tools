@@ -765,7 +765,7 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 "-o", outputPath.toString(), "--service", "/main", "--force");
 
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
-        Assert.assertTrue(output.contains("-- schema_main_1.graphql"), output);
+        Assert.assertTrue(output.contains("-- " + displayPath(outputPath.resolve("schema_main_1.graphql"))), output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_main.graphql")).contains("rootField"), output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_main_1.graphql")).contains("mainField"), output);
     }
@@ -962,6 +962,21 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 output);
         Assert.assertTrue(output.contains(unnamedPortWarning("/multiplied", "schema_multiplied.graphql")), output);
         Assert.assertEquals(output.split("Warning:", -1).length - 1, 1, output);
+    }
+
+    @Test(description = "Test that the success message lists the path of each written schema file")
+    public void testSuccessMessageListsWrittenFiles() throws IOException {
+        Path outputPath = Files.createTempDirectory(this.tmpDir, "success-message");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+
+        String output = run(exitCaptor, recordingPrompt(new ArrayList<>(), "y"),
+                validService("service_15.bal"), "-o", outputPath.toString());
+
+        Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
+        Assert.assertTrue(output.contains("The schema generation process is complete. The following files were "
+                + "written." + System.lineSeparator()
+                + "-- " + displayPath(outputPath.resolve("schema_9090.graphql")) + System.lineSeparator()
+                + "-- " + displayPath(outputPath.resolve("schema_gql.graphql"))), output);
     }
 
     @Test(description = "Test that a schema file ends with one new line")

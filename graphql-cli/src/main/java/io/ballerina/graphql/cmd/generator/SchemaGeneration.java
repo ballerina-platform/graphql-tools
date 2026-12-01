@@ -41,7 +41,8 @@ import java.util.Map;
  */
 public class SchemaGeneration implements Generator {
 
-    private static final String SUCCESS_MESSAGE = "SDL Schema(s) generated successfully and copied to :";
+    private static final String SUCCESS_MESSAGE =
+            "The schema generation process is complete. The following files were written.";
     private static final String NO_SERVICES_MESSAGE = "Given Ballerina file does not contain any GraphQL services";
     private static final String WRITTEN_FILE_FORMAT = "-- %s";
 
@@ -98,6 +99,7 @@ public class SchemaGeneration implements Generator {
                     SchemaDiagnosticMessages.SDL_SCHEMA_103, null, e.getMessage()));
         }
         outStream.println(SUCCESS_MESSAGE);
-        this.schemas.forEach(schema -> outStream.println(String.format(WRITTEN_FILE_FORMAT, schema.name())));
+        outputFiles().forEach(filePath -> outStream.println(String.format(WRITTEN_FILE_FORMAT,
+                OutputFileGuard.displayPath(filePath))));
     }
 }
