@@ -69,7 +69,7 @@ public class SchemaGeneration implements Generator {
     public void generate() throws GenerationException {
         try {
             this.schemas = SdlSchemaGenerator.generateSchemaDefinitions(this.project,
-                    context.getServiceBasePath());
+                    context.getServiceBasePath(), context.getOutStream()::println);
         } catch (SchemaGenerationException e) {
             throw new GenerationException(e);
         }

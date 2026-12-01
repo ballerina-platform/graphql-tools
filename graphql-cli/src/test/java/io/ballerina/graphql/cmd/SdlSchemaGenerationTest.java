@@ -733,6 +733,8 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_booKs_gql_1.graphql"))
                 .contains("mixedCaseField"), output);
+        Assert.assertTrue(output.contains(unnamedPortWarning("/", "schema_main.graphql")), output);
+        Assert.assertTrue(output.contains(unnamedPortWarning("/main", "schema_main_1.graphql")), output);
     }
 
     @Test(description = "Test that a dry run counts each clashing schema file once")
@@ -958,6 +960,26 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 .contains("fieldPort"), output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_gql_getPort.graphql")).contains("functionPort"),
                 output);
+        Assert.assertTrue(output.contains(unnamedPortWarning("/multiplied", "schema_multiplied.graphql")), output);
+        Assert.assertEquals(output.split("Warning:", -1).length - 1, 1, output);
+    }
+
+    @Test(description = "Test that no warning is printed when every port has a name")
+    public void testNoWarningWhenEveryPortHasName() throws IOException {
+        Path outputPath = Files.createTempDirectory(this.tmpDir, "named-ports");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+
+        String output = run(exitCaptor, recordingPrompt(new ArrayList<>(), "y"),
+                validService("service_15.bal"), "-o", outputPath.toString());
+
+        Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
+        Assert.assertFalse(output.contains("Warning:"), output);
+    }
+
+    private static String unnamedPortWarning(String basePath, String fileName) {
+        return String.format("Warning: The port of service '%s' is an expression, which is an anti-pattern in "
+                + "Ballerina, so its schema file name '%s' can change when the services change. Define the port as a "
+                + "configurable or a variable to give it a stable name.", basePath, fileName);
     }
 
     @Test(description = "Test that a root service schema file is named after the port or listener only")

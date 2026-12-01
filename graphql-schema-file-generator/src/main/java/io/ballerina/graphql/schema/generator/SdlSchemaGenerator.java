@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static io.ballerina.graphql.schema.generator.GraphqlServiceFinder.formatBasePath;
 
@@ -57,14 +58,29 @@ public class SdlSchemaGenerator {
     private static final List<TypeKind> TYPE_KIND_ORDER = List.of(TypeKind.INTERFACE, TypeKind.OBJECT,
             TypeKind.INPUT_OBJECT, TypeKind.ENUM, TypeKind.UNION, TypeKind.SCALAR);
 
+    private static final String WARNING_UNNAMED_PORT = "Warning: The port of service '%s' is an expression, which is "
+            + "an anti-pattern in Ballerina, so its schema file name '%s' can change when the services change. Define "
+            + "the port as a configurable or a variable to give it a stable name.";
+
     private SdlSchemaGenerator() {}
 
-    public static List<SdlSchema> generateSchemaDefinitions(SchemaProject project, String serviceBasePath)
+    /**
+     * Generates the SDL schema of each GraphQL service.
+     *
+     * @param project         the compiled Ballerina source
+     * @param serviceBasePath the base path of the services to generate, or null for every service
+     * @param warningHandler  receives the warnings about the schema file names
+     * @return the SDL schemas
+     * @throws SchemaGenerationException if no service has the base path, or a schema can't be read
+     */
+    public static List<SdlSchema> generateSchemaDefinitions(SchemaProject project, String serviceBasePath,
+                                                            Consumer<String> warningHandler)
             throws SchemaGenerationException {
-        return generateSdlSchema(project, serviceBasePath);
+        return generateSdlSchema(project, serviceBasePath, warningHandler);
     }
 
-    private static List<SdlSchema> generateSdlSchema(SchemaProject project, String serviceBasePath)
+    private static List<SdlSchema> generateSdlSchema(SchemaProject project, String serviceBasePath,
+                                                     Consumer<String> warningHandler)
             throws SchemaGenerationException {
         List<NamedService> namedServices = nameServices(GraphqlServiceFinder.find(project));
         List<NamedService> servicesToGenerate = namedServices;
@@ -88,6 +104,7 @@ public class SdlSchemaGenerator {
         }
         List<SdlSchema> outputs = new ArrayList<>();
         for (NamedService namedService : servicesToGenerate) {
+            warnIfPortHasNoName(namedService, warningHandler);
             Schema schemaObject = decodeSchema(namedService.service().encodedSchema());
             orderTypes(schemaObject);
             outputs.add(new SdlSchema(namedService.fileName(), SdlSchemaStringGenerator.generate(schemaObject)));
@@ -108,6 +125,17 @@ public class SdlSchemaGenerator {
     }
 
     private record NamedService(String fileName, GraphqlService service) {
+    }
+
+    // A service declaration always has a listener, and a listener variable always has a name, so a service
+    // declaration without a name has a port that is an expression, such as a ternary.
+    private static void warnIfPortHasNoName(NamedService namedService, Consumer<String> warningHandler) {
+        GraphqlService service = namedService.service();
+        if (service.serviceObject() || !service.name().isBlank()) {
+            return;
+        }
+        String basePath = service.basePath().isEmpty() ? ROOT_BASE_PATH : service.basePath();
+        warningHandler.accept(String.format(WARNING_UNNAMED_PORT, basePath, namedService.fileName()));
     }
 
     // Two services can still get the same file name, e.g. "/" in main.bal and "/main", or the same base path and
