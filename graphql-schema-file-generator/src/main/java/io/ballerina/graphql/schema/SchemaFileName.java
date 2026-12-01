@@ -40,27 +40,28 @@ public final class SchemaFileName {
     }
 
     /**
-     * Builds the schema file name of a service from its base path and listener, so the name doesn't depend on
-     * the order of the services.
+     * Builds the schema file name of a service from its base path and listener, or from the variable name of a
+     * service object, so the name doesn't depend on the order of the services.
      *
-     * @param balFilePath  the path of the Ballerina file that holds the service
-     * @param basePath     the base path of the service, empty for the root path and for a service object
-     * @param listenerName the port or listener name of the service, empty if there is none
+     * @param balFilePath the path of the Ballerina file that holds the service
+     * @param basePath    the base path of the service, empty for the root path and for a service object
+     * @param name        the port or listener name of the service, or the variable name of a service object, empty
+     *                    if there is none
      * @return the schema file name
      */
-    public static String of(String balFilePath, String basePath, String listenerName) {
+    public static String of(String balFilePath, String basePath, String name) {
         List<String> parts = new ArrayList<>();
         String path = basePath.startsWith(PATH_SEPARATOR) ? basePath.substring(1) : basePath;
         if (!path.isBlank()) {
             parts.add(path.replaceAll(PATH_SEPARATOR, WORD_SEPARATOR));
         }
-        if (!listenerName.isBlank()) {
-            parts.add(listenerName);
+        if (!name.isBlank()) {
+            parts.add(name);
         }
         // Only a service with neither, such as a root service on a port with no name, is named after its file.
-        String name = parts.isEmpty() ? FilenameUtils.removeExtension(balFilePath)
+        String fileName = parts.isEmpty() ? FilenameUtils.removeExtension(balFilePath)
                 : String.join(WORD_SEPARATOR, parts);
-        return PREFIX + normalize(name) + EXTENSION;
+        return PREFIX + normalize(fileName) + EXTENSION;
     }
 
     private static String normalize(String name) {

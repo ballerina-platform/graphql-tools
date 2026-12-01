@@ -101,7 +101,7 @@ public class SdlSchemaGenerator {
         List<NamedService> namedServices = new ArrayList<>();
         Set<String> usedFileNames = new HashSet<>();
         for (GraphqlService service : services) {
-            String fileName = SchemaFileName.of(service.filePath(), service.basePath(), service.listenerName());
+            String fileName = SchemaFileName.of(service.filePath(), service.basePath(), service.name());
             namedServices.add(new NamedService(uniqueFileName(fileName, usedFileNames), service));
         }
         return namedServices;

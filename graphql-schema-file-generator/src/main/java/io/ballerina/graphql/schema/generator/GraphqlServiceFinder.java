@@ -24,6 +24,8 @@ import io.ballerina.compiler.api.symbols.Symbol;
 import io.ballerina.compiler.api.symbols.SymbolKind;
 import io.ballerina.compiler.syntax.tree.AnnotationNode;
 import io.ballerina.compiler.syntax.tree.BasicLiteralNode;
+import io.ballerina.compiler.syntax.tree.BindingPatternNode;
+import io.ballerina.compiler.syntax.tree.CaptureBindingPatternNode;
 import io.ballerina.compiler.syntax.tree.ExplicitNewExpressionNode;
 import io.ballerina.compiler.syntax.tree.ExpressionNode;
 import io.ballerina.compiler.syntax.tree.FunctionArgumentNode;
@@ -63,7 +65,7 @@ final class GraphqlServiceFinder {
 
     private static final String ROOT_BASE_PATH = "/";
     private static final String NO_BASE_PATH = "";
-    private static final String NO_LISTENER_NAME = "";
+    private static final String NO_NAME = "";
     // The parameter of graphql:Listener that takes the port or the HTTP listener.
     private static final String LISTEN_TO_PARAMETER = "listenTo";
     private static final String SCHEMA_STRING_FIELD = "schemaString";
@@ -77,12 +79,13 @@ final class GraphqlServiceFinder {
      * A GraphQL service found in the file.
      *
      * @param basePath      the base path, empty for the root path and for a service object
-     * @param listenerName  the port or listener name written in the service declaration, empty if there is none
+     * @param name          the port or listener name written in the service declaration, or the variable name of a
+     *                      service object, empty if there is none
      * @param encodedSchema the encoded schema the GraphQL compiler plugin added to the service
      * @param serviceObject whether the service is a service object assigned to a module-level variable
      * @param filePath      the path of the Ballerina file that holds the service
      */
-    record GraphqlService(String basePath, String listenerName, String encodedSchema, boolean serviceObject,
+    record GraphqlService(String basePath, String name, String encodedSchema, boolean serviceObject,
                           String filePath) {
     }
 
@@ -116,10 +119,10 @@ final class GraphqlServiceFinder {
                             getSchemaString(serviceNode, document.semanticModel()), false, filePath));
                 }
             } else if (member.kind() == SyntaxKind.MODULE_VAR_DECL) {
-                Optional<ObjectConstructorExpressionNode> serviceObject =
-                        getServiceObject((ModuleVariableDeclarationNode) member);
+                ModuleVariableDeclarationNode variableNode = (ModuleVariableDeclarationNode) member;
+                Optional<ObjectConstructorExpressionNode> serviceObject = getServiceObject(variableNode);
                 if (serviceObject.isPresent()) {
-                    services.add(new GraphqlService(NO_BASE_PATH, NO_LISTENER_NAME,
+                    services.add(new GraphqlService(NO_BASE_PATH, getVariableName(variableNode),
                             getSchemaString(serviceObject.get(), document.semanticModel()), true, filePath));
                 }
             }
@@ -160,6 +163,16 @@ final class GraphqlServiceFinder {
         return Optional.of((ObjectConstructorExpressionNode) initializer);
     }
 
+    // A service object gets its base path and listener only when it is attached at runtime, so its variable name is
+    // the only fixed name in the code.
+    private static String getVariableName(ModuleVariableDeclarationNode variableNode) {
+        BindingPatternNode bindingPattern = variableNode.typedBindingPattern().bindingPattern();
+        if (bindingPattern.kind() != SyntaxKind.CAPTURE_BINDING_PATTERN) {
+            return NO_NAME;
+        }
+        return ((CaptureBindingPatternNode) bindingPattern).variableName().text();
+    }
+
     private static String getBasePath(ServiceDeclarationNode serviceNode) {
         StringBuilder basePath = new StringBuilder();
         for (Node pathNode : serviceNode.absoluteResourcePath()) {
@@ -172,9 +185,9 @@ final class GraphqlServiceFinder {
     // its value, and a variable or a listener by its name. A GraphQL service has only one listener.
     private static String getListenerName(ServiceDeclarationNode serviceNode) {
         if (serviceNode.expressions().isEmpty()) {
-            return NO_LISTENER_NAME;
+            return NO_NAME;
         }
-        return getListenerName(serviceNode.expressions().get(0)).orElse(NO_LISTENER_NAME);
+        return getListenerName(serviceNode.expressions().get(0)).orElse(NO_NAME);
     }
 
     private static Optional<String> getListenerName(ExpressionNode listener) {

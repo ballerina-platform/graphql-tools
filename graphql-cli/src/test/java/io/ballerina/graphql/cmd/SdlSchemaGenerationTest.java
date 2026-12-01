@@ -57,19 +57,19 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 {"service_3.bal", "schema_service_3_1.graphql", "schema_9001.graphql"},
                 {"service_3.bal", "schema_service_3_2.graphql", "schema_9002.graphql"},
                 {"service_4.bal", "schema_service_4.graphql", "schema_9090.graphql"},
-                {"service_4.bal", "schema_service_4_1.graphql", "schema_service_4.graphql"},
+                {"service_4.bal", "schema_service_4_1.graphql", "schema_gqlService.graphql"},
                 {"service_4.bal", "schema_service_4_2.graphql", "schema_9092.graphql"},
                 {"project_2", "schema_service_4.graphql", "schema_9090.graphql"},
-                {"project_2", "schema_service_4_1.graphql", "schema_main.graphql"},
+                {"project_2", "schema_service_4_1.graphql", "schema_gqlService.graphql"},
                 {"project_2", "schema_service_4_2.graphql", "schema_9092.graphql"},
                 {"project_3", "schema_books.graphql", "schema_books_9090.graphql"},
                 {"project_3/modules/orders", "schema_orders.graphql", "schema_orders_9091.graphql"},
-                {"service_6.bal", "schema_service_6.graphql", "schema_service_6.graphql"},
+                {"service_6.bal", "schema_service_6.graphql", "schema_gqlService.graphql"},
                 {"service_7.bal", "schema_query.graphql", "schema_query_8080.graphql"},
                 {"service_8.bal", "schema_gql.graphql", "schema_gql_4000.graphql"},
                 {"service_9.bal", "schema_person.graphql", "schema_person_gql.graphql"},
                 {"service_9.bal", "schema_inputs.graphql", "schema_inputs_gql.graphql"},
-                {"service_9.bal", "schema_service_9.graphql", "schema_service_9.graphql"},
+                {"service_9.bal", "schema_service_9.graphql", "schema_gqlService.graphql"},
                 {"service_10.bal", "schema_graphql_docs.graphql", "schema_graphql_docs_9000.graphql"},
                 {"service_11.bal", "schema_product.graphql", "schema_product_4001.graphql"}
         };
@@ -778,9 +778,9 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 validService("project_aliased_import"), "-o", outputPath.toString());
 
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
-        Assert.assertEquals(fileNames(outputPath), List.of("schema_books_9090.graphql", "schema_main.graphql",
-                "schema_orders_9091.graphql"), output);
-        Assert.assertTrue(Files.readString(outputPath.resolve("schema_main.graphql")).contains("stars"), output);
+        Assert.assertEquals(fileNames(outputPath), List.of("schema_books_9090.graphql", "schema_orders_9091.graphql",
+                "schema_reviews.graphql"), output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_reviews.graphql")).contains("stars"), output);
     }
 
     @Test(description = "Test that --service finds a service when another file imports ballerina/graphql with "
@@ -951,6 +951,23 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
         Assert.assertEquals(fileNames(outputPath), List.of("schema_9090.graphql", "schema_gql.graphql"), output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_9090.graphql")).contains("books"), output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_gql.graphql")).contains("authors"), output);
+    }
+
+    @Test(description = "Test that a service object schema file is named after its variable")
+    public void testServiceObjectNamedAfterVariable() throws IOException {
+        Path outputPath = Files.createTempDirectory(this.tmpDir, "service-object-names");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+
+        String output = run(exitCaptor, recordingPrompt(new ArrayList<>(), "y"),
+                validService("service_16.bal"), "-o", outputPath.toString());
+
+        Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
+        Assert.assertEquals(fileNames(outputPath),
+                List.of("schema_adminService.graphql", "schema_peopleService.graphql"), output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_peopleService.graphql")).contains("name"),
+                output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_adminService.graphql")).contains("role"),
+                output);
     }
 
     @Test(description = "Test that --service writes every service on the base path, each to its own file")
