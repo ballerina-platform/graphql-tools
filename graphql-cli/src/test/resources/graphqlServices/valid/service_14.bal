@@ -48,3 +48,11 @@ service /named on new graphql:Listener(listenTo = 9095) {
 service /computed on new graphql:Listener(true ? 9096 : 9097) {
     resource function get computedPort() returns string => "computed";
 }
+
+service /café on new graphql:Listener(9098) {
+    resource function get accentedPath() returns string => "café";
+}
+
+service /книги on new graphql:Listener(9099) {
+    resource function get cyrillicPath() returns string => "книги";
+}

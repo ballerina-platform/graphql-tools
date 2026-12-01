@@ -928,9 +928,10 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 validService("service_14.bal"), "-o", outputPath.toString());
 
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
-        Assert.assertEquals(fileNames(outputPath), List.of("schema_api_gql.graphql", "schema_computed.graphql",
-                "schema_graphql_9090.graphql", "schema_graphql_gql.graphql", "schema_graphql_port1.graphql",
-                "schema_graphql_rest.graphql", "schema_named_9095.graphql"), output);
+        Assert.assertEquals(fileNames(outputPath), List.of("schema_api_gql.graphql", "schema_café_9098.graphql",
+                "schema_computed.graphql", "schema_graphql_9090.graphql", "schema_graphql_gql.graphql",
+                "schema_graphql_port1.graphql", "schema_graphql_rest.graphql", "schema_named_9095.graphql",
+                "schema_книги_9099.graphql"), output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_graphql_9090.graphql")).contains("literalPort"),
                 output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_graphql_port1.graphql"))

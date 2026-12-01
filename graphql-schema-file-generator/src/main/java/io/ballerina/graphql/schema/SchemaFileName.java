@@ -34,7 +34,8 @@ public final class SchemaFileName {
     private static final String EXTENSION = ".graphql";
     private static final String PATH_SEPARATOR = "/";
     private static final String WORD_SEPARATOR = "_";
-    private static final String NON_ALPHANUMERIC = "[^a-zA-Z0-9]";
+    // A letter or digit of any language is kept, so a base path such as /café or /книги stays in the name.
+    private static final String NON_ALPHANUMERIC = "[^\\p{L}\\p{N}]";
 
     private SchemaFileName() {
     }
