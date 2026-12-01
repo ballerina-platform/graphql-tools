@@ -74,7 +74,6 @@ final class GraphqlServiceFinder {
     private static final String NAME_SEPARATOR = "_";
     private static final String PLUS_WORD = "plus";
     private static final String MINUS_WORD = "minus";
-    // The parameter of graphql:Listener that takes the port or the HTTP listener.
     private static final String LISTEN_TO_PARAMETER = "listenTo";
     private static final String SCHEMA_STRING_FIELD = "schemaString";
     private static final String SERVICE_CONFIG_IDENTIFIER = "ServiceConfig";
