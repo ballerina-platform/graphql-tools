@@ -978,8 +978,8 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 validService("service_15.bal"), "-o", outputPath.toString());
 
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
-        Assert.assertTrue(output.contains("The schema generation process is complete. The following files were "
-                + "written." + System.lineSeparator()
+        Assert.assertTrue(output.contains("The schema file generation process is complete. The following file(s) "
+                + "were written." + System.lineSeparator()
                 + "-- " + displayPath(outputPath.resolve("schema_9090.graphql")) + System.lineSeparator()
                 + "-- " + displayPath(outputPath.resolve("schema_gql.graphql"))), output);
     }

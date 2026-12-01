@@ -42,7 +42,7 @@ import java.util.Map;
 public class SchemaGeneration implements Generator {
 
     private static final String SUCCESS_MESSAGE =
-            "The schema generation process is complete. The following files were written.";
+            "The schema file generation process is complete. The following file(s) were written.";
     private static final String NO_SERVICES_MESSAGE = "Given Ballerina file does not contain any GraphQL services";
     private static final String WRITTEN_FILE_FORMAT = "-- %s";
 
