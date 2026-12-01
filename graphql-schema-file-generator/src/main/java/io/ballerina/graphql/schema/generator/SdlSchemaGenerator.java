@@ -54,6 +54,7 @@ public class SdlSchemaGenerator {
     private static final String ERROR_CANNOT_READ_SCHEMA_STRING = "Cannot read decoded schema string";
     private static final String ROOT_BASE_PATH = "/";
     private static final String UNIQUE_NAME_SEPARATOR = "_";
+    private static final String NEW_LINE = "\n";
     // The order the types are printed in after the root operation types (#6441).
     private static final List<TypeKind> TYPE_KIND_ORDER = List.of(TypeKind.INTERFACE, TypeKind.OBJECT,
             TypeKind.INPUT_OBJECT, TypeKind.ENUM, TypeKind.UNION, TypeKind.SCALAR);
@@ -107,7 +108,8 @@ public class SdlSchemaGenerator {
             warnIfPortHasNoName(namedService, warningHandler);
             Schema schemaObject = decodeSchema(namedService.service().encodedSchema());
             orderTypes(schemaObject);
-            outputs.add(new SdlSchema(namedService.fileName(), SdlSchemaStringGenerator.generate(schemaObject)));
+            outputs.add(new SdlSchema(namedService.fileName(),
+                    endWithNewLine(SdlSchemaStringGenerator.generate(schemaObject))));
         }
         return outputs;
     }
@@ -125,6 +127,11 @@ public class SdlSchemaGenerator {
     }
 
     private record NamedService(String fileName, GraphqlService service) {
+    }
+
+    // A text file ends with a new line, so the last line is complete for tools such as cat and git diff.
+    private static String endWithNewLine(String schema) {
+        return schema.endsWith(NEW_LINE) ? schema : schema + NEW_LINE;
     }
 
     // A service declaration always has a listener, and a listener variable always has a name, so a service

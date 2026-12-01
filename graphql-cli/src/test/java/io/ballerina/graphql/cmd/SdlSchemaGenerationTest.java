@@ -964,6 +964,20 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
         Assert.assertEquals(output.split("Warning:", -1).length - 1, 1, output);
     }
 
+    @Test(description = "Test that a schema file ends with one new line")
+    public void testSchemaFileEndsWithNewLine() throws IOException {
+        Path outputPath = Files.createTempDirectory(this.tmpDir, "final-new-line");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+
+        String output = run(exitCaptor, recordingPrompt(new ArrayList<>(), "y"),
+                validService("service_15.bal"), "-o", outputPath.toString());
+
+        Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
+        String schema = Files.readString(outputPath.resolve("schema_9090.graphql"));
+        Assert.assertTrue(schema.endsWith("}\n"), schema);
+        Assert.assertFalse(schema.endsWith("\n\n"), schema);
+    }
+
     @Test(description = "Test that no warning is printed when every port has a name")
     public void testNoWarningWhenEveryPortHasName() throws IOException {
         Path outputPath = Files.createTempDirectory(this.tmpDir, "named-ports");
