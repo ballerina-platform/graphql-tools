@@ -31,9 +31,10 @@ import io.ballerina.graphql.generator.utils.CodeGeneratorUtils;
 import io.ballerina.graphql.generator.utils.GeneratedFile;
 import io.ballerina.graphql.validator.ConfigValidator;
 import io.ballerina.graphql.validator.QueryValidator;
+import io.ballerina.projects.BuildOptions;
 import io.ballerina.projects.DiagnosticResult;
 import io.ballerina.projects.ProjectEnvironmentBuilder;
-import io.ballerina.projects.directory.BuildProject;
+import io.ballerina.projects.directory.ProjectLoader;
 import io.ballerina.projects.environment.Environment;
 import io.ballerina.projects.environment.EnvironmentBuilder;
 import org.apache.commons.lang3.StringUtils;
@@ -75,6 +76,8 @@ public class TestUtils {
     public static final Path TARGET_DIR = Paths.get(System.getProperty("target.dir"));
     public static final Path TEST_DISTRIBUTION_PATH = TARGET_DIR.resolve("extracted-distribution");
     public static final String DISTRIBUTION_FILE_NAME = System.getProperty("ballerina.version");
+    // A user home with no cached packages, used when compiling generated sources.
+    private static final Path TEST_USER_HOME = TARGET_DIR.resolve("ballerina-test-user-home");
     private static String balFile = "bal";
     public static final String WHITESPACE_REGEX = "\\s+";
     private static final String BALLERINA_TOML = "Ballerina.toml";
@@ -282,15 +285,20 @@ public class TestUtils {
         }
     }
 
+    // The generated sources are compiled offline with an empty user home, so only the packages bundled with the test
+    // distribution are used. Otherwise newer versions from Central or the user's cache could be mixed with the bundled
+    // ones, which made random compilations fail inside a standard library.
     public static DiagnosticResult getDiagnosticResult(Path projectDirPath) {
-        BuildProject project = BuildProject.load(getEnvironmentBuilder(), projectDirPath);
-        return project.currentPackage().getCompilation().diagnosticResult();
+        BuildOptions buildOptions = BuildOptions.builder().setOffline(true).build();
+        return ProjectLoader.load(projectDirPath, getEnvironmentBuilder(), buildOptions).project()
+                .currentPackage().getCompilation().diagnosticResult();
     }
 
     private static ProjectEnvironmentBuilder getEnvironmentBuilder() {
-        Environment environment = EnvironmentBuilder.getBuilder().setBallerinaHome(
-                        TestUtils.TEST_DISTRIBUTION_PATH.resolve(Paths.get(TestUtils.DISTRIBUTION_FILE_NAME))
-                                .toAbsolutePath()).build();
+        Environment environment = EnvironmentBuilder.getBuilder()
+                .setBallerinaHome(TEST_DISTRIBUTION_PATH.resolve(Paths.get(DISTRIBUTION_FILE_NAME)).toAbsolutePath())
+                .setUserHome(TEST_USER_HOME.toAbsolutePath())
+                .build();
         return ProjectEnvironmentBuilder.getBuilder(environment);
     }
 
