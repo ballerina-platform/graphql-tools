@@ -1016,6 +1016,30 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 + "configurable or a variable to give it a stable name.", basePath, fileName);
     }
 
+    @Test(description = "Test that module prefixes and function arguments are kept in the file names, so services "
+            + "on the same base path don't clash")
+    public void testFileNameKeepsModulePrefixAndArguments() throws IOException {
+        Path outputPath = Files.createTempDirectory(this.tmpDir, "module-ports");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+
+        String output = run(exitCaptor, recordingPrompt(new ArrayList<>(), "y"),
+                validService("project_module_ports"), "-o", outputPath.toString());
+
+        Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
+        Assert.assertEquals(fileNames(outputPath), List.of("schema_gql_cfg_port.graphql",
+                "schema_gql_other_port.graphql", "schema_shop_cfg_getPort_books.graphql",
+                "schema_shop_cfg_getPort_orders.graphql"), output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_gql_cfg_port.graphql")).contains("cfgPort"),
+                output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_gql_other_port.graphql")).contains("otherPort"),
+                output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_shop_cfg_getPort_orders.graphql"))
+                .contains("orders"), output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_shop_cfg_getPort_books.graphql"))
+                .contains("books"), output);
+        Assert.assertFalse(output.contains("Warning:"), output);
+    }
+
     @Test(description = "Test that a root service schema file is named after the port or listener only")
     public void testRootServiceNamedAfterListener() throws IOException {
         Path outputPath = Files.createTempDirectory(this.tmpDir, "root-names");

@@ -224,24 +224,54 @@ final class GraphqlServiceFinder {
     }
 
     // Common port forms are named by the names in them: check getPort() as getPort, config.port as config_port and
-    // port + 1 as port_plus_1. Any other expression, such as a ternary, has no name.
+    // port + 1 as port_plus_1. Module prefixes and function arguments are kept, so cfg:port and other:port, or
+    // getPort("orders") and getPort("books"), get different names. Any other expression, such as a ternary, has no
+    // name.
     private static Optional<String> getName(ExpressionNode expression) {
         return switch (expression.kind()) {
             case NUMERIC_LITERAL -> Optional.of(((BasicLiteralNode) expression).literalToken().text());
+            case STRING_LITERAL -> Optional.of(getStringValue((BasicLiteralNode) expression));
             case SIMPLE_NAME_REFERENCE -> Optional.of(((SimpleNameReferenceNode) expression).name().text());
-            case QUALIFIED_NAME_REFERENCE ->
-                    Optional.of(((QualifiedNameReferenceNode) expression).identifier().text());
+            case QUALIFIED_NAME_REFERENCE -> getQualifiedName((QualifiedNameReferenceNode) expression);
             case CHECK_EXPRESSION -> getName(((CheckExpressionNode) expression).expression());
             case BRACED_EXPRESSION -> getName(((BracedExpressionNode) expression).expression());
-            case FUNCTION_CALL -> getName(((FunctionCallExpressionNode) expression).functionName());
+            case FUNCTION_CALL -> getFunctionCallName((FunctionCallExpressionNode) expression);
             case FIELD_ACCESS -> getFieldAccessName((FieldAccessExpressionNode) expression);
             case BINARY_EXPRESSION -> getBinaryExpressionName((BinaryExpressionNode) expression);
             default -> Optional.empty();
         };
     }
 
+    // The quotes are not part of the name.
+    private static String getStringValue(BasicLiteralNode stringLiteral) {
+        String text = stringLiteral.literalToken().text();
+        return text.substring(1, text.length() - 1);
+    }
+
+    private static Optional<String> getQualifiedName(QualifiedNameReferenceNode qualifiedName) {
+        return Optional.of(qualifiedName.modulePrefix().text() + NAME_SEPARATOR + qualifiedName.identifier().text());
+    }
+
+    private static Optional<String> getFunctionCallName(FunctionCallExpressionNode functionCall) {
+        List<Optional<String>> names = new ArrayList<>();
+        names.add(getName(functionCall.functionName()));
+        for (FunctionArgumentNode argument : functionCall.arguments()) {
+            names.add(getArgumentValue(argument).flatMap(GraphqlServiceFinder::getName));
+        }
+        return joinNames(names);
+    }
+
+    // A rest argument has no single value to name.
+    private static Optional<ExpressionNode> getArgumentValue(FunctionArgumentNode argument) {
+        return switch (argument.kind()) {
+            case POSITIONAL_ARG -> Optional.of(((PositionalArgumentNode) argument).expression());
+            case NAMED_ARG -> Optional.of(((NamedArgumentNode) argument).expression());
+            default -> Optional.empty();
+        };
+    }
+
     private static Optional<String> getFieldAccessName(FieldAccessExpressionNode fieldAccess) {
-        return joinNames(getName(fieldAccess.expression()), getName(fieldAccess.fieldName()));
+        return joinNames(List.of(getName(fieldAccess.expression()), getName(fieldAccess.fieldName())));
     }
 
     // The operator is written as a word, so port + 1 doesn't look like the number added to a clashing file name.
@@ -255,12 +285,11 @@ final class GraphqlServiceFinder {
                 || !(binaryExpression.rhsExpr() instanceof ExpressionNode right)) {
             return Optional.empty();
         }
-        return joinNames(getName(left), Optional.of(operator), getName(right));
+        return joinNames(List.of(getName(left), Optional.of(operator), getName(right)));
     }
 
     // A name made of several parts exists only when every part has a name.
-    @SafeVarargs
-    private static Optional<String> joinNames(Optional<String>... names) {
+    private static Optional<String> joinNames(List<Optional<String>> names) {
         List<String> parts = new ArrayList<>();
         for (Optional<String> name : names) {
             if (name.isEmpty()) {
