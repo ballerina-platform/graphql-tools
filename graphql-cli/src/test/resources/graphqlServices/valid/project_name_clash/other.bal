@@ -32,7 +32,7 @@ service /booKs on gql {
 }
 
 // The port has no name, so the file is named after the base path only, the same as the root service in main.bal.
-service /main on new graphql:Listener(9000 + 3) {
+service /main on new graphql:Listener(true ? 9093 : 9095) {
     resource function get mainField() returns string {
         return "main";
     }

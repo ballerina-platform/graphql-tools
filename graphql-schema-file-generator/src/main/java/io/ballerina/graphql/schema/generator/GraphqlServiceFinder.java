@@ -24,11 +24,16 @@ import io.ballerina.compiler.api.symbols.Symbol;
 import io.ballerina.compiler.api.symbols.SymbolKind;
 import io.ballerina.compiler.syntax.tree.AnnotationNode;
 import io.ballerina.compiler.syntax.tree.BasicLiteralNode;
+import io.ballerina.compiler.syntax.tree.BinaryExpressionNode;
 import io.ballerina.compiler.syntax.tree.BindingPatternNode;
+import io.ballerina.compiler.syntax.tree.BracedExpressionNode;
 import io.ballerina.compiler.syntax.tree.CaptureBindingPatternNode;
+import io.ballerina.compiler.syntax.tree.CheckExpressionNode;
 import io.ballerina.compiler.syntax.tree.ExplicitNewExpressionNode;
 import io.ballerina.compiler.syntax.tree.ExpressionNode;
+import io.ballerina.compiler.syntax.tree.FieldAccessExpressionNode;
 import io.ballerina.compiler.syntax.tree.FunctionArgumentNode;
+import io.ballerina.compiler.syntax.tree.FunctionCallExpressionNode;
 import io.ballerina.compiler.syntax.tree.ImplicitNewExpressionNode;
 import io.ballerina.compiler.syntax.tree.MappingConstructorExpressionNode;
 import io.ballerina.compiler.syntax.tree.MappingFieldNode;
@@ -66,6 +71,9 @@ final class GraphqlServiceFinder {
     private static final String ROOT_BASE_PATH = "/";
     private static final String NO_BASE_PATH = "";
     private static final String NO_NAME = "";
+    private static final String NAME_SEPARATOR = "_";
+    private static final String PLUS_WORD = "plus";
+    private static final String MINUS_WORD = "minus";
     // The parameter of graphql:Listener that takes the port or the HTTP listener.
     private static final String LISTEN_TO_PARAMETER = "listenTo";
     private static final String SCHEMA_STRING_FIELD = "schemaString";
@@ -218,14 +226,52 @@ final class GraphqlServiceFinder {
         return Optional.empty();
     }
 
+    // Common port forms are named by the names in them: check getPort() as getPort, config.port as config_port and
+    // port + 1 as port_plus_1. Any other expression, such as a ternary, has no name.
     private static Optional<String> getName(ExpressionNode expression) {
         return switch (expression.kind()) {
             case NUMERIC_LITERAL -> Optional.of(((BasicLiteralNode) expression).literalToken().text().trim());
             case SIMPLE_NAME_REFERENCE -> Optional.of(((SimpleNameReferenceNode) expression).name().text());
             case QUALIFIED_NAME_REFERENCE ->
                     Optional.of(((QualifiedNameReferenceNode) expression).identifier().text());
+            case CHECK_EXPRESSION -> getName(((CheckExpressionNode) expression).expression());
+            case BRACED_EXPRESSION -> getName(((BracedExpressionNode) expression).expression());
+            case FUNCTION_CALL -> getName(((FunctionCallExpressionNode) expression).functionName());
+            case FIELD_ACCESS -> getFieldAccessName((FieldAccessExpressionNode) expression);
+            case BINARY_EXPRESSION -> getBinaryExpressionName((BinaryExpressionNode) expression);
             default -> Optional.empty();
         };
+    }
+
+    private static Optional<String> getFieldAccessName(FieldAccessExpressionNode fieldAccess) {
+        return joinNames(getName(fieldAccess.expression()), getName(fieldAccess.fieldName()));
+    }
+
+    // The operator is written as a word, so port + 1 doesn't look like the number added to a clashing file name.
+    private static Optional<String> getBinaryExpressionName(BinaryExpressionNode binaryExpression) {
+        String operator = switch (binaryExpression.operator().kind()) {
+            case PLUS_TOKEN -> PLUS_WORD;
+            case MINUS_TOKEN -> MINUS_WORD;
+            default -> null;
+        };
+        if (operator == null || !(binaryExpression.lhsExpr() instanceof ExpressionNode left)
+                || !(binaryExpression.rhsExpr() instanceof ExpressionNode right)) {
+            return Optional.empty();
+        }
+        return joinNames(getName(left), Optional.of(operator), getName(right));
+    }
+
+    // A name made of several parts exists only when every part has a name.
+    @SafeVarargs
+    private static Optional<String> joinNames(Optional<String>... names) {
+        List<String> parts = new ArrayList<>();
+        for (Optional<String> name : names) {
+            if (name.isEmpty()) {
+                return Optional.empty();
+            }
+            parts.add(name.get());
+        }
+        return Optional.of(String.join(NAME_SEPARATOR, parts));
     }
 
     private static String getSchemaString(ServiceDeclarationNode serviceNode, SemanticModel semanticModel)

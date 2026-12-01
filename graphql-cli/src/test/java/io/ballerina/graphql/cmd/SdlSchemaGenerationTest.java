@@ -939,6 +939,27 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
                 .contains("listenerVariable"), output);
     }
 
+    @Test(description = "Test that a schema file is named after the names in a check, function call, field access, "
+            + "plus or minus port")
+    public void testFileNamedAfterPortExpression() throws IOException {
+        Path outputPath = Files.createTempDirectory(this.tmpDir, "port-expressions");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+
+        String output = run(exitCaptor, recordingPrompt(new ArrayList<>(), "y"),
+                validService("service_17.bal"), "-o", outputPath.toString());
+
+        Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
+        Assert.assertEquals(fileNames(outputPath), List.of("schema_gql_9098.graphql", "schema_gql_config_port.graphql",
+                "schema_gql_getPort.graphql", "schema_gql_port.graphql", "schema_gql_port_minus_1.graphql",
+                "schema_gql_port_plus_1.graphql", "schema_multiplied.graphql"), output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_gql_port_plus_1.graphql")).contains("plusPort"),
+                output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_gql_config_port.graphql"))
+                .contains("fieldPort"), output);
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_gql_getPort.graphql")).contains("functionPort"),
+                output);
+    }
+
     @Test(description = "Test that a root service schema file is named after the port or listener only")
     public void testRootServiceNamedAfterListener() throws IOException {
         Path outputPath = Files.createTempDirectory(this.tmpDir, "root-names");
