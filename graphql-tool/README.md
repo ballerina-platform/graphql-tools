@@ -1,176 +1,218 @@
 # Ballerina GraphQL CLI tool
 
-Every GraphQL service defines a set of types that completely describe the set of possible data you can query on that service. Then, when queries come in, they are validated and executed against that schema. GraphQL schemas for a service are now most often specified using what’s known as the `GraphQL SDL` (schema definition language), also sometimes referred to as just GraphQL schema language. The GraphQL tooling supports generating the GraphQL schema specified by Schema Definition Language for a given Ballerina GraphQL service. The user will be able to generate the schema and export it to a specific directory for a selected set of services in the given bal file. Also, the GraphQL tooling makes it easy to start the development of a service in Ballerina for a given GraphQL schema by generating Ballerina service skeletons. In addition, Ballerina GraphQL tooling will make it easy for you to start the development of a client in Ballerina for a given GraphQL SDL and a GraphQL document configured in a GraphQL config file by generating Ballerina client skeletons. You can generate a single client in Ballerina for multiple GraphQL documents for a given GraphQL SDL. It also enables you to generate multiple Ballerina modules for multiple GraphQL projects to work with different GraphQL APIs. The GraphQL client generation is an `experimental` feature which supports only a limited set of functionality.
+The `bal graphql` tool works in both directions between GraphQL and Ballerina:
 
-The Ballerina GraphQL tooling support provides the following capabilities.
+1. **Schema generation:** generate the GraphQL schema (SDL) of the GraphQL services in a Ballerina file, package or module.
+2. **Service generation:** generate a Ballerina GraphQL service from a GraphQL schema.
+3. **Client generation:** generate a Ballerina GraphQL client from a GraphQL schema and GraphQL documents (queries and mutations).
 
-1. Generate the GraphQL schema specified by Schema Definition Language for a given Ballerina GraphQL service(s).
-
-2. Generate a Ballerina service from a given GraphQL schema specified by Schema Definition Language.
-
-3. Generating a Ballerina client from a given GraphQL config file configured with a GraphQL schema specified by Schema Definition Language and a GraphQL document.
-
-4. Generating a Ballerina client from a given GraphQL config file configured with a GraphQL schema specified by Schema Definition Language and multiple GraphQL documents.
-
-5. Generating multiple Ballerina modules from a given GraphQL config file configured with multiple GraphQL projects. Each project will generate a separate Ballerina module. This enables you to work with multiple GraphQL APIs by configuring each GraphQL API under a separate project.
-
-### Command for GraphQL schema generation
-
-The `graphql` command for GraphQL schema generation and the usages are as follows.
+Service and client generation are configured with a `balGraphQL.toml` file.
 
 ```
-bal graphql [-i | --input] <graphql-service-file-path> [-o | --output] <output-location> [--service <service-base-path>]
+bal graphql <service.bal | package-directory | module-directory>
+            [-o | --output <output>]
+            [--service <service-base-path>]
+            [--force]
+            [-n | --dry-run]
+
+bal graphql <balGraphQL.toml>
+            [-o | --output <output>]
+            [--mode <client|service>]
+            [--module <module-name>]
+            [--object-type <service|record>]
+            [--service-name <service-name>]
+            [--merge]
+            [--license <license-file-path>]
+            [--force]
+            [-n | --dry-run]
 ```
 
-| Argument      | Description   |
-| ------------- | ------------- |
-| -i, --input   | The `input` parameter specifies the path of the Ballerina GraphQL service file (e.g., service.bal). This parameter is mandatory. |
-| -o, --output  | The `output` parameter specifies the path of the output location of the generated GraphQL schema files. This parameter is optional. If this parameter is not specified, the schema files will be generated at the same location from which the GraphQL command is executed. |
-| --service     | The `service` parameter specifies the base path of the Ballerina GraphQL service which the schema is needed to be generated. This parameter is optional. If this parameter is not specified, the schema files will be generated for all the Ballerina GraphQL services declared in the input file. |
+Run `bal graphql --help` for the full list of options and examples.
 
-### Command for Ballerina GraphQL service generation
+## Schema generation
 
-The `graphql` command for Ballerina Graphql service generation and the usages are as follows.
+Generate the GraphQL schema of each GraphQL service in the input.
 
 ```
-bal graphql [-i | --input] <graphql-schema-file-path> [-o | --output] <output-location> [-m | --mode] <operation-mode> [-r | --use-records-for-objects]
+bal graphql <service.bal | package-directory | module-directory> [-o <output>] [--service <service-base-path>]
 ```
 
+| Input | What is read |
+|---|---|
+| A standalone `.bal` file | the services in that file |
+| A package directory | the services in every file of the default module |
+| A module directory (`modules/<name>`) | the services in that module |
+| A package of a workspace | the services in the default module of that package |
 
-| Argument                      | Description                                                                                                                                                                                                                                                                                                                                                                    |
-|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| -i, --input                   | The `input` parameter specifies the path of the GraphQL schema file (e.g., schema.graphql). This parameter is mandatory.                                                                                                                                                                                                                                                       |
-| -o, --output                  | The `output` parameter specifies the path of the output location of the generated Ballerina GraphQL service files. This parameter is optional. If this parameter is not specified, the service files will be generated at the same location from which the GraphQL command is executed.                                                                                        |
-| -m, --mode                    | The `mode` parameter specifies the operation mode. It can be `client`, `schema`, or `service`. They represent Ballerina GraphQL client generation, GraphQL schema generation, and Ballerina GraphQL service generation respectively. The `mode` flag is optional. If the `mode` flag is not specified, the `graphql` tool will infer the mode from the `input` file extension. |
-| -r, --use-records-for-objects | The `use-records-for-objects` flag makes the GraphQL tool use record types for GraphQL object types whenever possible in Ballerina GraphQL service generation. This flag is optional and it can only be used with the GraphQL service generation.                                                                                                                                                                                          |
+- A `.bal` file inside a package is rejected. Give the package directory instead.
+- A package needs a `Dependencies.toml`, so run `bal build` first. The tool uses the locked dependency versions and never updates them.
+- Services in the `tests` directory are not included.
 
-### Command for Ballerina GraphQL client generation [Experimental]
+| Option | Description |
+|---|---|
+| `-o, --output <output>` | Directory to write the schema files to. Defaults to the current directory. |
+| `--service <service-base-path>` | Generate only the services with this base path, e.g. `/graphql`, or `/` for the root path. Every service with that base path is generated. |
 
-The `graphql` command in Ballerina can be used for GraphQL to Ballerina code generation and Ballerina to GraphQL schema generation. The command usages for GraphQL to Ballerina code generation are as follows.
-
-```
-bal graphql [-i | --input] <graphql-configuration-file-path> [-o | --output] <output-location>
-```
-
-The command line arguments below can be used with the command for each particular purpose as described below.
-| Argument      | Description   |
-| ------------- | ------------- |
-| -i, --input   | The `input` parameter specifies the path of the GraphQL config file (e.g., graphql.config.yaml) configured with GraphQL schemas specified by Schema Definition Language and GraphQL documents. This parameter is mandatory.  |
-| -o, --output  | The `output` parameter specifies the path of the output location of the generated files. This parameter is optional. If this parameter is not specified, the Ballerina files will be generated at the same location from which the GraphQL command is executed.  |
-
-### Generate a Ballerina client from a GraphQL config file configured with a GraphQL schema (SDL) and GraphQL document [Experimental]
-
-Create a GraphQL config file (graphql.config.yaml) with the following configuration.
-
-
-```yml
-schema: <File path to the GraphQL schema or the web URL of the GraphQL schema>
-documents:
-    - <File path to the GraphQL document with the GraphQL queries & mutations>
-```
-
-The client generated from the GraphQL config file can be used in your applications to call the queries/mutations in the GraphQL document against the GraphQL API corresponding to the GraphQL schema defined in the GraphQL config file.
-
-If you want to generate the Ballerina client for a given GraphQL document you can use the following command.
-
-```shell
-bal graphql [-i | --input] <graphql-configuration-file-path> [-o | --output] <output-location>
-```
-
-This will generate a Ballerina client with remote operations corresponding to each GraphQL query/mutation in the GraphQL document (.graphql document).
-
-For example,
-
-```shell
-bal graphql -i graphql.config.yaml
-```
-
-This will generate a Ballerina client stub (client.bal), a util file (utils.bal) for the relevant utils methods related to the client stub, a schema file (types.bal) for the configured GraphQL schema, and a config file (config_types.bal) for all the Ballerina data types related to connector configuration. The above command can be run from anywhere on the execution path. It is not mandatory to run it from within a Ballerina project.
-
-> **_NOTE:_** If the GraphQL API contains an authentication mechanism, make sure to add the extensions section in the GraphQL config file with the relevant tokens and headers. In this scenario it’s mandatory to configure the schema section with the web URL of the GraphQL schema.
-
-```yml
-schema: <The web URL of the GraphQL schema.>
-documents:
-     - <File path to the GraphQL document with the GraphQL queries & mutations>
-extensions:
-     endpoints:
-         default:
-              headers: { "<Authorization>": "<Bearer token>", "<API_Header_Key1>": "<API_Header_Value1>", "<API_Header_Key2>": "<API_Header_Value2>" }
+For example:
 
 ```
-
-### Generate a Ballerina client from a GraphQL config file configured with a GraphQL schema (SDL) and multiple GraphQL documents [Experimental]
-
-Create a GraphQL config file (graphql.config.yaml) with the following configuration.
-
-```yml
-schema: <File path to the GraphQL schema or the web URL of the GraphQL schema>
-documents:
-    - <File path to the GraphQL document with the GraphQL queries & mutations>
-    - <File path to the GraphQL document with the GraphQL queries & mutations>
-    - <File path to the GraphQL document with the GraphQL queries & mutations>
-    - <Add more documents based on your requirement … >
+bal graphql ./shop -o ./schemas
+bal graphql service.bal --service /graphql
 ```
 
-The client generated from the GraphQL config file can be used in your applications to call the queries/mutations in each GraphQL document against the GraphQL API corresponding to the GraphQL schema defined in the GraphQL config file.
+### Schema file names
 
-If you want to generate a single Ballerina client for a given set of GraphQL documents you can use the following command.
-
-```shell
-bal graphql [-i | --input] <graphql-configuration-file-path> [-o | --output] <output-location>
-```
-
-This will generate a Ballerina client to represent all  the GraphQL documents with remote operations corresponding to each GraphQL query/mutation in the GraphQL document (.graphql document).
-
-For example,
-
-```shell
-bal graphql -i graphql.config.yaml
-```
-
-This will generate a Ballerina client stub (client.bal) with all the remote operations, a util file (utils.bal) for the relevant utils methods related to the client stub, a schema file (types.bal) for the configured GraphQL schema, and a config file (config_types.bal) for all the Ballerina data types related to connector configuration. The above command can be run from anywhere on the execution path. It is not mandatory to run it from within a Ballerina project.
-
-### Generate multiple Ballerina modules from a GraphQL config file configured with multiple GraphQL projects
-
-Create a GraphQL config file (graphql.config.yaml) with the following configuration.
+Each schema file is named after the service itself, so a service keeps its file name when the services are reordered or new ones are added:
 
 ```
-projects:
-    <project1_name>:
-        schema: <File path to the GraphQL schema or the web URL of the GraphQL schema>
-        documents:
-            - <File path to the GraphQL document with the GraphQL queries & mutations>
-            - <File path to the GraphQL document with the GraphQL queries & mutations>
-            - <Add more documents based on your requirement … >
-    <project2_name>:
-        schema: <File path to the GraphQL schema or the web URL of the GraphQL schema>
-        documents:
-            - <File path to the GraphQL document with the GraphQL queries & mutations>
-            - <File path to the GraphQL document with the GraphQL queries & mutations>
-            - <Add more documents based on your requirement … >
-    <project3_name>:
-        schema: <File path to the GraphQL schema or the web URL of the GraphQL schema>
-        documents:
-            - <File path to the GraphQL document with the GraphQL queries & mutations>
-            - <File path to the GraphQL document with the GraphQL queries & mutations>
-            - <Add more documents based on your requirement … >
-    <Add more projects based on your requirement … >
+schema_<base path>_<port or listener>.graphql
 ```
 
-This enables you to work with multiple GraphQL APIs. Each GraphQL API should be defined under a separate project in the GraphQL config file. The client generated under a separate Ballerina module related to each project from the GraphQL config file can be used in your applications to call the queries/mutations in each GraphQL document against the GraphQL API corresponding to the GraphQL schema defined under each project in the GraphQL config file.
+The schema is generated without running the service, so the port is named as it is written in the code:
 
-If you want to generate multiple Ballerina modules for a given set of GraphQL projects you can use the following command.
+| Service | Schema file |
+|---|---|
+| `service /graphql on new graphql:Listener(9090)` | `schema_graphql_9090.graphql` |
+| `service /graphql on new graphql:Listener(port)` | `schema_graphql_port.graphql` |
+| `service /graphql on gql` (a listener variable) | `schema_graphql_gql.graphql` |
+| `service /shop/books on new graphql:Listener(9090)` | `schema_shop_books_9090.graphql` |
+| `service / on new graphql:Listener(9090)` (root service) | `schema_9090.graphql` |
+| `graphql:Service svc = service object {...}` (service object) | `schema_svc.graphql` |
+| `new graphql:Listener(check getPort())` | `..._getPort.graphql` |
+| `new graphql:Listener(config.port)` | `..._config_port.graphql` |
+| `new graphql:Listener(port + 1)` | `..._port_plus_1.graphql` |
+
+If the port is an expression with no name, such as `isProduction ? 443 : 9090`, the file is named after the base path only, and the tool prints a warning. Define the port as a configurable or a variable to give it a stable name. If two services still get the same file name, a number is added to the second one (`_1`), so no schema is lost.
+
+## The balGraphQL.toml file
+
+Service and client generation read a `balGraphQL.toml` file. The `[schema]` section says where the GraphQL schema comes from, with `source` set to one of `file`, `url` or `introspection`:
+
+```toml
+# A schema file. The path is relative to the balGraphQL.toml file.
+[schema]
+source = "file"
+path = "./schema.graphql"
+```
+
+```toml
+# A schema file hosted at a URL.
+[schema]
+source = "url"
+url = "https://example.com/schema.graphql"
+
+[schema.headers]
+Authorization = "Bearer <token>"
+```
+
+```toml
+# A GraphQL endpoint that answers introspection queries.
+[schema]
+source = "introspection"
+endpoint = "https://example.com/graphql"
+
+[schema.headers]
+Authorization = "Bearer <token>"
+```
+
+- `[schema.headers]` is optional. Its values are sent with the request for a `url` or `introspection` schema.
+- An `http://` URL works, but the tool warns that the headers are sent unencrypted. Use `https://` when the server supports it.
+
+## Service generation
+
+Generate a Ballerina GraphQL service from the schema in a `balGraphQL.toml` file.
 
 ```
-bal graphql [-i | --input] <graphql-configuration-file-path> [-o | --output] <output-location>
+bal graphql balGraphQL.toml --mode service
 ```
 
-This will generate a separate Ballerina module for each GraphQL project with clients corresponding to each GraphQL document configured under each GraphQL project.
+The tool writes `types.bal` and `service.bal` into the Ballerina package given with `-o` (the current directory by default). The output directory must be the root of a Ballerina package.
 
-For example,
-```
-bal graphql -i graphql.config.yaml
+| Option | Description |
+|---|---|
+| `-o, --output <output>` | Root of the Ballerina package to write to. Defaults to the current directory. |
+| `--mode <client\|service>` | `service` for service generation. When not given, it is `client` if `documents` is configured, otherwise `service`. |
+| `--module <module-name>` | Module of the package to write to. Defaults to the default module. The module is created if it does not exist. |
+| `--object-type <service\|record>` | Generate GraphQL object types as service objects (default) or as records. |
+| `--service-name <service-name>` | Base name of the generated service, e.g. `orders` gives `OrdersService`. Defaults to the schema file name, or for a `url` or `introspection` schema, the module or package name. |
+| `--merge` | Merge into the files that already exist instead of overwriting them (see below). |
+| `--license <license-file-path>` | Add the content of a file, such as a copyright notice, at the top of each generated file. It can only contain comment lines and blank lines. |
+
+### ID types
+
+A GraphQL `ID` is generated as a `string` by default. Use `[[id-types]]` entries to choose another type for a field or an argument:
+
+```toml
+[[id-types]]
+field = "Profile.id"
+type = "int"
+
+[[id-types]]
+field = "Query.profile.id"
+type = "uuid:Uuid"
 ```
 
-This will generate a Ballerina module (project_name) corresponding to each GraphQL project. Each project will generate a Ballerina client stub (client.bal) corresponding to each GraphQL document configured under the relevant GraphQL project, an util file (utils.bal) for the relevant utils methods related to the client stubs, a schema file (types.bal) for the configured GraphQL schema under the relevant GraphQL project, and a config file (config_types.bal) for all the Ballerina data types related to connector configuration. The above command can be run from anywhere on the execution path. It is not mandatory to run it from within a Ballerina project.
+- `field` is `Type.field` for a field, or `Type.field.argument` for an argument.
+- `type` is one of `string`, `int`, `float`, `decimal` or `uuid:Uuid`.
+- Each `[[id-types]]` is a separate entry, so the dot is part of the quoted value, never of the key.
+
+### DataLoaders
+
+Use `[[dataloaders]]` entries to generate a resolver that loads its value through a GraphQL DataLoader:
+
+```toml
+[[dataloaders]]
+field = "Query.profile"
+loader = "profileLoader"
+```
+
+The tool registers a DataLoader named `profileLoader` for the field, generates the batch function `profileLoader`, and makes the resolver read the value from it.
+
+### Regenerating a service with --merge
+
+After the schema changes, use `--merge` to regenerate the service without losing the resolvers already implemented:
+
+```
+bal graphql balGraphQL.toml --mode service --merge
+```
+
+- Resolvers that already exist are kept as they are.
+- Resolvers for new fields are added.
+- Resolvers whose signature no longer matches the schema are reported.
+- Records, enums and unions in the schema are regenerated, so edits to them are lost.
+
+`--merge` cannot be used with `--license`.
+
+## Client generation
+
+Generate a Ballerina GraphQL client for the queries and mutations in GraphQL documents. Add the documents to the `balGraphQL.toml` file:
+
+```toml
+documents = ["./queries/countries.graphql"]
+
+[schema]
+source = "file"
+path = "./schema.graphql"
+```
+
+```
+bal graphql balGraphQL.toml --mode client
+```
+
+The tool writes `client.bal`, `types.bal`, `utils.bal` and `config_types.bal` into the Ballerina package given with `-o` (the current directory by default). Use `--module` to write the client to a module of the package.
+
+> **Note:** The `graphql.config.yaml` file is deprecated. Use a `balGraphQL.toml` file instead.
+
+## Writing files
+
+- **Existing files:** if the generated files already exist, the tool lists them and asks `Overwrite these file(s)? [y/N]` (or `Merge these file(s)? [y/N]` with `--merge`). Use `--force` to overwrite or merge without asking. When the tool cannot ask, for example in CI, it fails unless `--force` is given.
+- **Dry run:** use `-n` or `--dry-run` to see the files that would be created, overwritten or merged, without writing anything.
+- Every check runs before anything is written, so a failed run leaves the output directory as it was.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The run succeeded, or a dry run passed every check. |
+| 1 | The run failed, for example because of invalid input content or a file that could not be written. |
+| 2 | Invalid command, such as an unknown flag, a missing input or an invalid value. |
+| 3 | Invalid target, such as a `.bal` file inside a package or a directory that is not a package or module. |
+| 4 | Existing files were not overwritten, because the answer was no or the tool could not ask. |
