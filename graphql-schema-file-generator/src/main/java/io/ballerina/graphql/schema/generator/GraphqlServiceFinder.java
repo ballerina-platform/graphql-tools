@@ -189,11 +189,9 @@ final class GraphqlServiceFinder {
     }
 
     // The schema is generated without running the service, so the port is named as it is written: a literal port by
-    // its value, and a variable or a listener by its name. A GraphQL service has only one listener.
+    // its value, and a variable or a listener by its name.
     private static String getListenerName(ServiceDeclarationNode serviceNode) {
-        if (serviceNode.expressions().isEmpty()) {
-            return NO_NAME;
-        }
+        // A GraphQL service can only have one listener (the compiler rejects more), so the first expression is it.
         return getListenerName(serviceNode.expressions().get(0)).orElse(NO_NAME);
     }
 
