@@ -227,7 +227,7 @@ final class GraphqlServiceFinder {
     // port + 1 as port_plus_1. Any other expression, such as a ternary, has no name.
     private static Optional<String> getName(ExpressionNode expression) {
         return switch (expression.kind()) {
-            case NUMERIC_LITERAL -> Optional.of(((BasicLiteralNode) expression).literalToken().text().trim());
+            case NUMERIC_LITERAL -> Optional.of(((BasicLiteralNode) expression).literalToken().text());
             case SIMPLE_NAME_REFERENCE -> Optional.of(((SimpleNameReferenceNode) expression).name().text());
             case QUALIFIED_NAME_REFERENCE ->
                     Optional.of(((QualifiedNameReferenceNode) expression).identifier().text());
