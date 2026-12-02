@@ -21,9 +21,7 @@ package io.ballerina.graphql.schema;
 import org.apache.commons.io.FilenameUtils;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * Names the SDL schema file written for a GraphQL service.
@@ -34,8 +32,6 @@ public final class SchemaFileName {
     private static final String EXTENSION = ".graphql";
     private static final String PATH_SEPARATOR = "/";
     private static final String WORD_SEPARATOR = "_";
-    // A letter or digit of any language is kept, so a base path such as /café or /книги stays in the name.
-    private static final String NON_ALPHANUMERIC = "[^\\p{L}\\p{N}]";
 
     private SchemaFileName() {
     }
@@ -59,19 +55,18 @@ public final class SchemaFileName {
         if (!name.isBlank()) {
             parts.add(name);
         }
-        // Only a service with neither, such as a root service on a port with no name, is named after its file.
-        String fileName = parts.isEmpty() ? FilenameUtils.removeExtension(balFilePath)
-                : String.join(WORD_SEPARATOR, parts);
-        return PREFIX + normalize(fileName) + EXTENSION;
+        // A service with neither, such as a root service on a port with no name, or one whose names have no letters
+        // or digits, is named after its file.
+        String fileName = normalize(String.join(WORD_SEPARATOR, parts));
+        if (fileName.isEmpty()) {
+            fileName = normalize(FilenameUtils.removeExtension(balFilePath));
+        }
+        return PREFIX + fileName + EXTENSION;
     }
 
+    // Each run of characters that are not letters or digits, in any language, becomes one separator, and the
+    // separators at the start and the end are removed.
     private static String normalize(String name) {
-        String[] words = name.split(NON_ALPHANUMERIC);
-        if (words.length > 0) {
-            return Arrays.stream(words)
-                    .filter(word -> !word.isBlank())
-                    .collect(Collectors.joining(WORD_SEPARATOR));
-        }
-        return name;
+        return name.replaceAll("[^\\p{L}\\p{N}]+", WORD_SEPARATOR).replaceAll("^_|_$", "");
     }
 }

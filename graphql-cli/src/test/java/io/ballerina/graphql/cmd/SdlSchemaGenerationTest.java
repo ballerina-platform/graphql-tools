@@ -931,9 +931,12 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
         Assert.assertEquals(fileNames(outputPath), List.of("schema_api_gql.graphql", "schema_café_9098.graphql",
                 "schema_computed.graphql", "schema_graphql_9090.graphql", "schema_graphql_gql.graphql",
                 "schema_graphql_port1.graphql", "schema_graphql_rest.graphql", "schema_named_9095.graphql",
-                "schema_nested_path_v1_9101.graphql", "schema_quoted_9100.graphql", "schema_книги_9099.graphql"),
-                output);
+                "schema_nested_path_v1_9101.graphql", "schema_quoted_9100.graphql", "schema_service_14.graphql",
+                "schema_книги_9099.graphql"), output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_graphql_9090.graphql")).contains("literalPort"),
+                output);
+        // A base path with no letters or digits on a port with no name falls back to the file name.
+        Assert.assertTrue(Files.readString(outputPath.resolve("schema_service_14.graphql")).contains("symbolsPath"),
                 output);
         Assert.assertTrue(Files.readString(outputPath.resolve("schema_graphql_port1.graphql"))
                 .contains("variablePort"), output);

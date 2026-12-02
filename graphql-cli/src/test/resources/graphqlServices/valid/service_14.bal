@@ -57,6 +57,11 @@ service /nested/path/v1 on new graphql:Listener(9101) {
     resource function get nestedPath() returns string => "nested";
 }
 
+// The base path has no letters or digits and the port has no name, so the file is named after this file.
+service "/---" on new graphql:Listener(true ? 9102 : 9103) {
+    resource function get symbolsPath() returns string => "---";
+}
+
 service /café on new graphql:Listener(9098) {
     resource function get accentedPath() returns string => "café";
 }
