@@ -16,20 +16,23 @@
 
 import ballerina/graphql;
 
-service /books on new graphql:Listener(9091) {
+listener graphql:Listener gql = new (9091);
+
+service /books on gql {
     resource function get lowerCaseField() returns string {
         return "books";
     }
 }
 
-// Only the case differs from /books, so the file names clash on a case-insensitive file system.
-service /booKs on new graphql:Listener(9092) {
+// Only the case differs from /books on the same listener, so the file names clash on a case-insensitive file system.
+service /booKs on gql {
     resource function get mixedCaseField() returns string {
         return "booKs";
     }
 }
 
-service /main on new graphql:Listener(9093) {
+// The port has no name, so the file is named after the base path only, the same as the root service in main.bal.
+service /main on new graphql:Listener(true ? 9093 : 9095) {
     resource function get mainField() returns string {
         return "main";
     }

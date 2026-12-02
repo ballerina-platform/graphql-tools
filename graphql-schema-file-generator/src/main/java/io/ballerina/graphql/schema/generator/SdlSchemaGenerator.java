@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static io.ballerina.graphql.schema.generator.GraphqlServiceFinder.formatBasePath;
 
@@ -57,14 +58,29 @@ public class SdlSchemaGenerator {
     private static final List<TypeKind> TYPE_KIND_ORDER = List.of(TypeKind.INTERFACE, TypeKind.OBJECT,
             TypeKind.INPUT_OBJECT, TypeKind.ENUM, TypeKind.UNION, TypeKind.SCALAR);
 
+    private static final String WARNING_UNNAMED_PORT = "Warning: The port of service '%s' is an expression, which is "
+            + "an anti-pattern in Ballerina, so its schema file name '%s' can change when the services change. Define "
+            + "the port as a configurable or a variable to give it a stable name.";
+
     private SdlSchemaGenerator() {}
 
-    public static List<SdlSchema> generateSchemaDefinitions(SchemaProject project, String serviceBasePath)
+    /**
+     * Generates the SDL schema of each GraphQL service.
+     *
+     * @param project         the compiled Ballerina source
+     * @param serviceBasePath the base path of the services to generate, or null for every service
+     * @param warningHandler  receives the warnings about the schema file names
+     * @return the SDL schemas
+     * @throws SchemaGenerationException if no service has the base path, or a schema can't be read
+     */
+    public static List<SdlSchema> generateSchemaDefinitions(SchemaProject project, String serviceBasePath,
+                                                            Consumer<String> warningHandler)
             throws SchemaGenerationException {
-        return generateSdlSchema(project, serviceBasePath);
+        return generateSdlSchema(project, serviceBasePath, warningHandler);
     }
 
-    private static List<SdlSchema> generateSdlSchema(SchemaProject project, String serviceBasePath)
+    private static List<SdlSchema> generateSdlSchema(SchemaProject project, String serviceBasePath,
+                                                     Consumer<String> warningHandler)
             throws SchemaGenerationException {
         List<NamedService> namedServices = nameServices(GraphqlServiceFinder.find(project));
         List<NamedService> servicesToGenerate = namedServices;
@@ -88,30 +104,23 @@ public class SdlSchemaGenerator {
         }
         List<SdlSchema> outputs = new ArrayList<>();
         for (NamedService namedService : servicesToGenerate) {
+            warnIfPortHasNoName(namedService, warningHandler);
             Schema schemaObject = decodeSchema(namedService.service().encodedSchema());
             orderTypes(schemaObject);
-            outputs.add(new SdlSchema(namedService.fileName(), SdlSchemaStringGenerator.generate(schemaObject)));
+            outputs.add(new SdlSchema(namedService.fileName(),
+                    endWithNewLine(SdlSchemaStringGenerator.generate(schemaObject))));
         }
         return outputs;
     }
 
     // Every service is named before --service filters them, so a service gets the same file name in a filtered run
-    // as in a full run, and writing one service can't overwrite the schema of another. The services keep the order
-    // they are found in, so the same service gets the added number on every run.
+    // as in a full run, and writing one service can't overwrite the schema of another.
     private static List<NamedService> nameServices(List<GraphqlService> services) {
         List<NamedService> namedServices = new ArrayList<>();
-        Set<String> usedServiceNames = new HashSet<>();
         Set<String> usedFileNames = new HashSet<>();
-        int duplicateCount = 0;
         for (GraphqlService service : services) {
-            String serviceName = service.basePath();
-            if (usedServiceNames.contains(serviceName)) {
-                duplicateCount += 1;
-                serviceName = getUpdatedServiceName(serviceName, duplicateCount);
-            }
-            usedServiceNames.add(serviceName);
-            String fileName = uniqueFileName(SchemaFileName.of(service.filePath(), serviceName), usedFileNames);
-            namedServices.add(new NamedService(fileName, service));
+            String fileName = SchemaFileName.of(service.filePath(), service.basePath(), service.name());
+            namedServices.add(new NamedService(uniqueFileName(fileName, usedFileNames), service));
         }
         return namedServices;
     }
@@ -119,8 +128,26 @@ public class SdlSchemaGenerator {
     private record NamedService(String fileName, GraphqlService service) {
     }
 
-    // Different base paths can give the same file name, e.g. "/" in main.bal and "/main", and names that differ only
-    // in case are the same file on some file systems. A number is added until the name is free, so no schema is lost.
+    // A text file ends with a new line, so the last line is complete for tools such as cat and git diff. It is the
+    // system line separator, the same one graphql-commons uses for the other lines of the schema.
+    private static String endWithNewLine(String schema) {
+        return schema.endsWith(System.lineSeparator()) ? schema : schema + System.lineSeparator();
+    }
+
+    // A service declaration always has a listener, and a listener variable always has a name, so a service
+    // declaration without a name has a port that is an expression, such as a ternary.
+    private static void warnIfPortHasNoName(NamedService namedService, Consumer<String> warningHandler) {
+        GraphqlService service = namedService.service();
+        if (service.serviceObject() || !service.name().isBlank()) {
+            return;
+        }
+        String basePath = service.basePath().isEmpty() ? ROOT_BASE_PATH : service.basePath();
+        warningHandler.accept(String.format(WARNING_UNNAMED_PORT, basePath, namedService.fileName()));
+    }
+
+    // Two services can still get the same file name, e.g. "/" in main.bal and "/main", or the same base path and
+    // listener in two files, and names that differ only in case are the same file on some file systems. A number is
+    // added until the name is free, in the order the services are found, so no schema is lost.
     private static String uniqueFileName(String fileName, Set<String> usedFileNames) {
         String baseName = FilenameUtils.removeExtension(fileName);
         String extension = FilenameUtils.EXTENSION_SEPARATOR + FilenameUtils.getExtension(fileName);
@@ -129,14 +156,6 @@ public class SdlSchemaGenerator {
             uniqueName = baseName + UNIQUE_NAME_SEPARATOR + number + extension;
         }
         return uniqueName;
-    }
-
-    private static String getUpdatedServiceName(String serviceName, int duplicateCount) {
-        if (serviceName.isBlank()) {
-            return SchemaFileName.DUPLICATE_SEPARATOR + duplicateCount;
-        } else {
-            return serviceName + SchemaFileName.DUPLICATE_SEPARATOR + duplicateCount;
-        }
     }
 
     private static Schema decodeSchema(String encodedSchema) throws SchemaGenerationException {
@@ -171,7 +190,10 @@ public class SdlSchemaGenerator {
                 }
             });
         }
+        // Keeps any kind not in TYPE_KIND_ORDER. The root types are already placed first by the loop above.
         types.forEach(orderedTypes::putIfAbsent);
+        // Schema has no setter for its types, and addType creates a new type, so the map is reordered in place.
+        // It is a LinkedHashMap in graphql-commons, and the schema is decoded for this service only.
         types.clear();
         types.putAll(orderedTypes);
     }

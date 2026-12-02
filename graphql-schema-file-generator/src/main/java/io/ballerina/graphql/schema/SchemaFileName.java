@@ -20,55 +20,53 @@ package io.ballerina.graphql.schema;
 
 import org.apache.commons.io.FilenameUtils;
 
-import java.util.Arrays;
-import java.util.stream.Collectors;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Names the SDL schema file written for a GraphQL service.
  */
 public final class SchemaFileName {
 
-    /**
-     * Separates a base path from the number added when two services have the same base path.
-     */
-    public static final String DUPLICATE_SEPARATOR = ".";
-
     private static final String PREFIX = "schema_";
     private static final String EXTENSION = ".graphql";
     private static final String PATH_SEPARATOR = "/";
     private static final String WORD_SEPARATOR = "_";
-    private static final String NON_ALPHANUMERIC = "[^a-zA-Z0-9]";
 
     private SchemaFileName() {
     }
 
     /**
-     * Builds the schema file name of a service.
+     * Builds the schema file name of a service from its base path and listener, or from the variable name of a
+     * service object, so the name doesn't depend on the order of the services.
      *
      * @param balFilePath the path of the Ballerina file that holds the service
-     * @param serviceName the base path of the service, with a number added if another service has the same one
+     * @param basePath    the base path of the service, empty for the root path and for a service object
+     * @param name        the port or listener name of the service, or the variable name of a service object, empty
+     *                    if there is none
      * @return the schema file name
      */
-    public static String of(String balFilePath, String serviceName) {
-        String name;
-        if (serviceName.isBlank()) {
-            name = FilenameUtils.removeExtension(balFilePath);
-        } else if (serviceName.startsWith(DUPLICATE_SEPARATOR)) {
-            name = FilenameUtils.removeExtension(balFilePath) + serviceName;
-        } else {
-            String basePath = serviceName.startsWith(PATH_SEPARATOR) ? serviceName.substring(1) : serviceName;
-            name = basePath.replaceAll(PATH_SEPARATOR, WORD_SEPARATOR);
+    public static String of(String balFilePath, String basePath, String name) {
+        List<String> parts = new ArrayList<>();
+        String path = basePath.startsWith(PATH_SEPARATOR) ? basePath.substring(1) : basePath;
+        if (!path.isBlank()) {
+            parts.add(path.replaceAll(PATH_SEPARATOR, WORD_SEPARATOR));
         }
-        return PREFIX + normalize(name) + EXTENSION;
+        if (!name.isBlank()) {
+            parts.add(name);
+        }
+        // A service with neither, such as a root service on a port with no name, or one whose names have no letters
+        // or digits, is named after its file.
+        String fileName = normalize(String.join(WORD_SEPARATOR, parts));
+        if (fileName.isEmpty()) {
+            fileName = normalize(FilenameUtils.removeExtension(balFilePath));
+        }
+        return PREFIX + fileName + EXTENSION;
     }
 
+    // Each run of characters that are not letters or digits, in any language, becomes one separator, and the
+    // separators at the start and the end are removed.
     private static String normalize(String name) {
-        String[] words = name.split(NON_ALPHANUMERIC);
-        if (words.length > 0) {
-            return Arrays.stream(words)
-                    .filter(word -> !word.isBlank())
-                    .collect(Collectors.joining(WORD_SEPARATOR));
-        }
-        return name;
+        return name.replaceAll("[^\\p{L}\\p{N}]+", WORD_SEPARATOR).replaceAll("^_|_$", "");
     }
 }

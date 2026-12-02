@@ -986,6 +986,8 @@ public class GraphqlCmdTest extends GraphqlTest {
             Assert.assertFalse(output.contains("-f, --force"), output);
             Assert.assertTrue(output.contains("-n, --dry-run"), output);
             Assert.assertFalse(output.contains("-s, --service"), output);
+            Assert.assertTrue(output.replaceAll("\\s+", " ")
+                    .contains("Every service with that base path is generated."), output);
             Assert.assertTrue(output.contains("--module"), output);
             Assert.assertTrue(output.contains("--object-type"));
             Assert.assertTrue(output.contains("--service-name"), output);
