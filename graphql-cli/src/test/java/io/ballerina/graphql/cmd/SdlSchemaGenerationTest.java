@@ -994,8 +994,8 @@ public class SdlSchemaGenerationTest extends GraphqlTest {
 
         Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
         String schema = Files.readString(outputPath.resolve("schema_9090.graphql"));
-        Assert.assertTrue(schema.endsWith("}\n"), schema);
-        Assert.assertFalse(schema.endsWith("\n\n"), schema);
+        Assert.assertTrue(schema.endsWith("}" + System.lineSeparator()), schema);
+        Assert.assertFalse(schema.endsWith(System.lineSeparator() + System.lineSeparator()), schema);
     }
 
     @Test(description = "Test that no warning is printed when every port has a name")
