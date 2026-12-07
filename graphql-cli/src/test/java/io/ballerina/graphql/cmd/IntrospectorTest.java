@@ -24,9 +24,9 @@ import io.ballerina.graphql.exception.CmdException;
 import io.ballerina.graphql.exception.ParseException;
 import io.ballerina.graphql.exception.ValidationException;
 import io.ballerina.graphql.generator.client.GraphqlClientProject;
-import io.ballerina.graphql.generator.client.Introspector;
-import io.ballerina.graphql.generator.client.exception.IntospectionException;
 import io.ballerina.graphql.generator.client.pojo.Extension;
+import io.ballerina.graphql.generator.introspection.IntrospectionException;
+import io.ballerina.graphql.generator.introspection.Introspector;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -59,7 +59,7 @@ public class IntrospectorTest extends GraphqlTest {
                         Introspector.getInstance().getIntrospectionResult(schema, extensions);
             }
             Assert.assertTrue(true);
-        } catch (IntospectionException e) {
+        } catch (IntrospectionException e) {
             Assert.fail("Error while introspecting. " + e.getMessage());
         }
     }
@@ -81,7 +81,7 @@ public class IntrospectorTest extends GraphqlTest {
                         Introspector.getInstance().getIntrospectionResult(schema, extensions);
             }
             Assert.assertTrue(true);
-        } catch (IntospectionException e) {
+        } catch (IntrospectionException e) {
             Assert.fail("Error while introspecting. " + e.getMessage());
         }
     }

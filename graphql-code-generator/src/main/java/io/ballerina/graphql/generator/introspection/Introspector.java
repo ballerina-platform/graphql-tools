@@ -16,9 +16,8 @@
  *  under the License.
  */
 
-package io.ballerina.graphql.generator.client;
+package io.ballerina.graphql.generator.introspection;
 
-import io.ballerina.graphql.generator.client.exception.IntospectionException;
 import io.ballerina.graphql.generator.client.pojo.Default;
 import io.ballerina.graphql.generator.client.pojo.Endpoints;
 import io.ballerina.graphql.generator.client.pojo.Extension;
@@ -153,10 +152,10 @@ public class Introspector {
      * @param schema                                the GraphQL schema URL value of the Graphql config file
      * @param extensions                            the extensions value of the Graphql config file
      * @return                                      the introspection results map
-     * @throws IntospectionException                If an error occurs during introspection of the GraphQL API
+     * @throws IntrospectionException                If an error occurs during introspection of the GraphQL API
      */
     public Map<String, Object> getIntrospectionResult(String schema, Extension extensions)
-            throws IntospectionException {
+            throws IntrospectionException {
         return getIntrospectionResult(schema, extractHeaders(extensions));
     }
 
@@ -168,10 +167,10 @@ public class Introspector {
      * @param endpoint                               the GraphQL endpoint to introspect
      * @param headers                                the headers to send with the introspection request, or null
      * @return                                        the introspection results map
-     * @throws IntospectionException                 If an error occurs during introspection of the GraphQL API
+     * @throws IntrospectionException                 If an error occurs during introspection of the GraphQL API
      */
     public Map<String, Object> getIntrospectionResult(String endpoint, Map<String, String> headers)
-            throws IntospectionException {
+            throws IntrospectionException {
         try {
             HttpClient httpClient = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
             HttpRequest httpRequest = createHttpRequest(endpoint, headers);
@@ -181,21 +180,21 @@ public class Introspector {
                 try {
                     introspectionResult = new JSONObject(response.body());
                 } catch (JSONException e) {
-                    throw new IntospectionException("Failed to retrieve SDL. The endpoint did not return a JSON " +
+                    throw new IntrospectionException("Failed to retrieve SDL. The endpoint did not return a JSON " +
                             "response. Please provide a valid GraphQL endpoint or a local SDL file path.");
                 }
                 Object data = introspectionResult.opt(DATA_FIELD);
                 if (introspectionResult.has(ERROR_FIELD) || !(data instanceof JSONObject)) {
-                    throw new IntospectionException("Failed to retrieve SDL. Please provide a valid GraphQL endpoint " +
-                            "with relevant headers or a local SDL file path.");
+                    throw new IntrospectionException("Failed to retrieve SDL. Please provide a valid GraphQL " +
+                            "endpoint with relevant headers or a local SDL file path.");
                 }
                 return ((JSONObject) data).toMap();
             } else {
-                throw new IntospectionException("Failed to retrieve SDL. Please provide a valid GraphQL endpoint " +
+                throw new IntrospectionException("Failed to retrieve SDL. Please provide a valid GraphQL endpoint " +
                         "with relevant headers or a local SDL file path.");
             }
         } catch (InterruptedException | IOException e) {
-            throw new IntospectionException("Failed to retrieve SDL. Please provide a valid GraphQL " +
+            throw new IntrospectionException("Failed to retrieve SDL. Please provide a valid GraphQL " +
                     "endpoint with relevant headers or a local SDL file path." +
                     (e.getMessage() != null ? "\n" + e.getMessage() : ""));
         }

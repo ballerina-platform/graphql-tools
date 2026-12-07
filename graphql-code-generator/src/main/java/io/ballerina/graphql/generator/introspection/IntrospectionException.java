@@ -16,17 +16,17 @@
  *  under the License.
  */
 
-package io.ballerina.graphql.generator.client.exception;
+package io.ballerina.graphql.generator.introspection;
 
 /**
  * Exception type definition for GraphQL introspection related errors.
  */
-public class IntospectionException extends Exception {
-    public IntospectionException(String message, Throwable e) {
+public class IntrospectionException extends Exception {
+    public IntrospectionException(String message, Throwable e) {
         super(message, e);
     }
 
-    public IntospectionException(String message) {
+    public IntrospectionException(String message) {
         super(message);
     }
 }
