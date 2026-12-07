@@ -26,7 +26,7 @@
             <class name="io.ballerina.graphql.cmd.GraphqlMergeCmdTest"/>
             <class name="io.ballerina.graphql.cmd.GraphqlLicenseCmdTest"/>
             <class name="io.ballerina.graphql.cmd.BalGraphqlConfigFileNameTest"/>
-            <class name="io.ballerina.graphql.cmd.IntrospectorTest"/>
+            <class name="io.ballerina.graphql.generator.introspection.IntrospectorTest"/>
             <class name="io.ballerina.graphql.cmd.SdlSchemaGenerationTest"/>
             <class name="io.ballerina.graphql.cmd.ServiceGenerationTest"/>
             <class name="io.ballerina.graphql.validator.SDLValidatorTest"/>
