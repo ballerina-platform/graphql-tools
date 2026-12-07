@@ -28,6 +28,7 @@ import io.ballerina.compiler.syntax.tree.SyntaxInfo;
 import io.ballerina.compiler.syntax.tree.SyntaxKind;
 import io.ballerina.graphql.generator.common.model.TypeModel;
 
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -39,6 +40,7 @@ public final class TypeMapper {
     private static final boolean NULLABLE = true;
     private static final boolean NON_NULL = false;
     private static final boolean IS_ID = true;
+    private static final String NO_CUSTOM_SCALAR_TYPE = null;
     // A leading digit, or any character that is not a letter, digit or underscore.
     private static final Pattern INVALID_IDENTIFIER_CHARACTER = Pattern.compile("^\\p{Nd}|[^\\p{L}\\p{Nd}_]");
     private static final int FIRST_CHARACTER = 0;
@@ -70,7 +72,21 @@ public final class TypeMapper {
      * @throws IllegalArgumentException if the type is a custom scalar
      */
     public static TypeModel map(GraphQLType type, String idType) {
-        return map(type, NULLABLE, idType);
+        return map(type, NULLABLE, idType, NO_CUSTOM_SCALAR_TYPE);
+    }
+
+    /**
+     * Maps a GraphQL type to a Ballerina type, using the given Ballerina types for the GraphQL {@code ID} scalar and
+     * for every custom scalar, e.g. {@code DateTime!} to {@code anydata} when the custom scalar type is
+     * {@code anydata}.
+     *
+     * @param type             the GraphQL type
+     * @param idType           the Ballerina type of the {@code ID} scalar, e.g. {@code string}
+     * @param customScalarType the Ballerina type of every custom scalar, e.g. {@code anydata}
+     * @return the Ballerina type
+     */
+    public static TypeModel map(GraphQLType type, String idType, String customScalarType) {
+        return map(type, NULLABLE, idType, customScalarType);
     }
 
     /**
@@ -113,24 +129,25 @@ public final class TypeMapper {
                 : SyntaxKind.BACK_SLASH_TOKEN.stringValue() + character;
     }
 
-    private static TypeModel map(GraphQLType type, boolean nullable, String idType) {
+    private static TypeModel map(GraphQLType type, boolean nullable, String idType, String customScalarType) {
         if (type instanceof GraphQLNonNull nonNull) {
-            return map(nonNull.getWrappedType(), NON_NULL, idType);
+            return map(nonNull.getWrappedType(), NON_NULL, idType, customScalarType);
         }
         if (type instanceof GraphQLList list) {
-            return TypeModel.list(map(list.getWrappedType(), NULLABLE, idType), nullable);
+            return TypeModel.list(map(list.getWrappedType(), NULLABLE, idType, customScalarType), nullable);
         }
         GraphQLNamedType namedType = (GraphQLNamedType) type;
         if (isId(namedType)) {
             return TypeModel.named(idType, nullable, IS_ID);
         }
-        return TypeModel.named(ballerinaName(namedType), nullable);
+        return TypeModel.named(ballerinaName(namedType, customScalarType), nullable);
     }
 
-    private static String ballerinaName(GraphQLNamedType type) {
+    private static String ballerinaName(GraphQLNamedType type, String customScalarType) {
         if (type instanceof GraphQLScalarType) {
             return Scalar.fromGraphqlName(type.getName())
                     .map(Scalar::getBallerinaType)
+                    .or(() -> Optional.ofNullable(customScalarType))
                     .orElseThrow(() -> new IllegalArgumentException(
                             String.format(ERROR_UNSUPPORTED_SCALAR, type.getName())));
         }
