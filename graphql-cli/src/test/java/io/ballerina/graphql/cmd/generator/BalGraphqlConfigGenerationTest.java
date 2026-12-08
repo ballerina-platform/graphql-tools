@@ -156,6 +156,29 @@ public class BalGraphqlConfigGenerationTest {
         clientGeneration(writeConfig(withDocuments(introspectionConfig("/graphql")))).validate();
     }
 
+    @Test(description = "Test that an introspected endpoint is the default service URL of the generated client, and "
+            + "that the schema headers do not add an auth config")
+    public void testClientFromIntrospectionUsesEndpoint() throws IOException, ParseException, GenerationException {
+        String config = withDocuments(introspectionConfig("/graphql"))
+                + "\n[schema.headers]\nAuthorization = \"Bearer abc123\"\n";
+        generateClient(writeConfig(config));
+
+        String configFile = Files.readString(outputPath.resolve("config.bal"));
+        Assert.assertTrue(configFile.contains("configurable string serviceUrl = \"" + server.url("/graphql") + "\";"),
+                configFile);
+        Assert.assertFalse(configFile.contains("token"), configFile);
+        String types = Files.readString(outputPath.resolve("types.bal"));
+        Assert.assertFalse(types.contains(" auth;"), types);
+    }
+
+    @Test(description = "Test that the service URL of a client generated from a schema url is set in Config.toml")
+    public void testClientFromUrlSchemaHasNoServiceUrl() throws IOException, ParseException, GenerationException {
+        generateClient(writeConfig(withDocuments(urlConfig("/schema.graphql"))));
+
+        String configFile = Files.readString(outputPath.resolve("config.bal"));
+        Assert.assertTrue(configFile.contains("configurable string serviceUrl = ?;"), configFile);
+    }
+
     @Test(description = "Test that the configured headers are sent when introspecting an endpoint")
     public void testIntrospectionSendsHeaders() throws IOException, ParseException, GenerationException {
         server.clearLastRequest();
@@ -316,6 +339,13 @@ public class BalGraphqlConfigGenerationTest {
                 .withOutStream(System.out)
                 .build();
         Generator generator = new ServiceGeneration(context, readConfig(configPath));
+        generator.validate();
+        generator.generate();
+        generator.write();
+    }
+
+    private void generateClient(Path configPath) throws IOException, ParseException, GenerationException {
+        Generator generator = clientGeneration(configPath);
         generator.validate();
         generator.generate();
         generator.write();

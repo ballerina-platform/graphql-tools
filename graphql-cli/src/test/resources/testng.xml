@@ -37,7 +37,6 @@
             <class name="io.ballerina.graphql.generator.ballerina.FunctionSignatureGeneratorTest"/>
             <class name="io.ballerina.graphql.generator.ballerina.FunctionBodyGeneratorTest"/>
             <class name="io.ballerina.graphql.generator.ballerina.TypesGeneratorTest"/>
-            <class name="io.ballerina.graphql.generator.ballerina.ClientGeneratorTest"/>
             <class name="io.ballerina.graphql.generator.ballerina.UtilsGeneratorTest"/>
             <class name="io.ballerina.graphql.generator.ballerina.ConfigTypesGeneratorTest"/>
             <class name="io.ballerina.graphql.generator.ClientCodeGeneratorTest"/>

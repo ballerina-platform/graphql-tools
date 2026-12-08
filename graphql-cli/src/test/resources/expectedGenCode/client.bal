@@ -2,61 +2,74 @@ import ballerina/graphql;
 
 public isolated client class GraphqlClient {
     final graphql:Client graphqlClient;
+
     public isolated function init(string serviceUrl, ConnectionConfig config = {}) returns graphql:ClientError? {
-        graphql:ClientConfiguration graphqlClientConfig = {
-            timeout: config.timeout,
-            forwarded: config.forwarded,
-            poolConfig: config.poolConfig,
-            compression: config.compression,
-            circuitBreaker: config.circuitBreaker,
-            retryConfig: config.retryConfig,
-            validation: config.validation
-        };
-        do {
-            if config.http1Settings is ClientHttp1Settings {
-                ClientHttp1Settings settings = check config.http1Settings.ensureType(ClientHttp1Settings);
-                graphqlClientConfig.http1Settings = {...settings};
-            }
-            if config.cache is graphql:CacheConfig {
-                graphqlClientConfig.cache = check config.cache.ensureType(graphql:CacheConfig);
-            }
-            if config.responseLimits is graphql:ResponseLimitConfigs {
-                graphqlClientConfig.responseLimits = check config.responseLimits.ensureType(graphql:ResponseLimitConfigs);
-            }
-            if config.secureSocket is graphql:ClientSecureSocket {
-                graphqlClientConfig.secureSocket = check config.secureSocket.ensureType(graphql:ClientSecureSocket);
-            }
-            if config.proxy is graphql:ProxyConfig {
-                graphqlClientConfig.proxy = check config.proxy.ensureType(graphql:ProxyConfig);
-            }
-        } on fail var e {
-            return <graphql:ClientError> error("GraphQL Client Error", e, body = ());
-        }
-        graphql:Client clientEp = check new (serviceUrl, graphqlClientConfig);
-        self.graphqlClient = clientEp;
+        self.graphqlClient = check new (serviceUrl, toClientConfiguration(config));
     }
+
     remote isolated function country(string code) returns CountryResponse|graphql:ClientError {
-        string query = string `query country($code:ID!) {country(code:$code) {capital name}}`;
-        map<anydata> variables = {"code": code};
-        json graphqlResponse = check self.graphqlClient->executeWithType(query, variables);
-        return <CountryResponse> check performDataBinding(graphqlResponse, CountryResponse);
+        string document = string `query country($code: ID!) {
+  country(code: $code) {
+    capital
+    name
+  }
+}`;
+        return self.graphqlClient->query(document, {"code": code});
     }
+
     remote isolated function countries(CountryFilterInput? filter = ()) returns CountriesResponse|graphql:ClientError {
-        string query = string `query countries($filter:CountryFilterInput) {countries(filter:$filter) {name continent {countries {name}}}}`;
-        map<anydata> variables = {"filter": filter};
-        json graphqlResponse = check self.graphqlClient->executeWithType(query, variables);
-        return <CountriesResponse> check performDataBinding(graphqlResponse, CountriesResponse);
+        string document = string `query countries($filter: CountryFilterInput) {
+  countries(filter: $filter) {
+    name
+    continent {
+      countries {
+        name
+      }
     }
+  }
+}`;
+        return self.graphqlClient->query(document, {"filter": filter});
+    }
+
     remote isolated function combinedQuery(string code, CountryFilterInput? filter = ()) returns CombinedQueryResponse|graphql:ClientError {
-        string query = string `query combinedQuery($code:ID!,$filter:CountryFilterInput) {country(code:$code) {name} countries(filter:$filter) {name continent {countries {continent {name}}}}}`;
-        map<anydata> variables = {"filter": filter, "code": code};
-        json graphqlResponse = check self.graphqlClient->executeWithType(query, variables);
-        return <CombinedQueryResponse> check performDataBinding(graphqlResponse, CombinedQueryResponse);
+        string document = string `query combinedQuery($code: ID!, $filter: CountryFilterInput) {
+  country(code: $code) {
+    name
+  }
+  countries(filter: $filter) {
+    name
+    continent {
+      countries {
+        continent {
+          name
+        }
+      }
     }
+  }
+}`;
+        return self.graphqlClient->query(document, {"code": code, "filter": filter});
+    }
+
     remote isolated function neighbouringCountries() returns NeighbouringCountriesResponse|graphql:ClientError {
-        string query = string `query neighbouringCountries {countries(filter:{code:{eq:"LK"}}) {name continent {countries {name}}}}`;
-        map<anydata> variables = {};
-        json graphqlResponse = check self.graphqlClient->executeWithType(query, variables);
-        return <NeighbouringCountriesResponse> check performDataBinding(graphqlResponse, NeighbouringCountriesResponse);
+        string document = string `query neighbouringCountries {
+  countries(filter: {code : {eq : "LK"}}) {
+    name
+    continent {
+      countries {
+        name
+      }
     }
+  }
+}`;
+        return self.graphqlClient->query(document);
+    }
+}
+
+isolated function toClientConfiguration(ConnectionConfig config) returns graphql:ClientConfiguration {
+    var {http1Settings, ...otherSettings} = config;
+    graphql:ClientConfiguration clientConfig = {...otherSettings};
+    if http1Settings is ClientHttp1Settings {
+        clientConfig.http1Settings = {...http1Settings};
+    }
+    return clientConfig;
 }

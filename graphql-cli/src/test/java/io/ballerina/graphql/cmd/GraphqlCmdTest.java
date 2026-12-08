@@ -915,8 +915,8 @@ public class GraphqlCmdTest extends GraphqlTest {
         }
     }
 
-    @Test(description = "Test error message of unsupported operations in schema")
-    public void testExecuteWithUnsupportedOperations1() {
+    @Test(description = "Test generating a client for a mutation that returns a scalar")
+    public void testExecuteWithScalarMutation() {
         Path graphqlConfigYaml =
                 resourceDir.resolve(Paths.get("specs", "graphql-schema-with-unsupported-operations.yaml"));
         String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
@@ -926,15 +926,20 @@ public class GraphqlCmdTest extends GraphqlTest {
         try {
             graphqlCmd.execute();
             String output = readOutput(true);
-            Assert.assertTrue(output.contains(
-                    "The provided schema includes operations that are not supported by the client generation."));
+            Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
+            String client = readContentWithFormat(this.tmpDir.resolve("client.bal"));
+            Assert.assertTrue(client.contains(
+                    "remote isolated function MyMutation() returns MyMutationResponse|graphql:ClientError {"),
+                    client);
+            String types = readContentWithFormat(this.tmpDir.resolve("types.bal"));
+            Assert.assertTrue(types.contains("string updateName;"), types);
         } catch (BLauncherException | IOException e) {
             Assert.fail(e.getMessage());
         }
     }
 
-    @Test(description = "Test error message of unsupported operations in schema")
-    public void testExecuteWithUnsupportedOperations2() {
+    @Test(description = "Test the error message for a subscription, which is not supported yet")
+    public void testExecuteWithSubscription() {
         Path graphqlConfigYaml =
                 resourceDir.resolve(Paths.get("specs", "graphql-schema-with-subscription.yaml"));
         String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
@@ -944,8 +949,7 @@ public class GraphqlCmdTest extends GraphqlTest {
         try {
             graphqlCmd.execute();
             String output = readOutput(true);
-            Assert.assertTrue(output.contains(
-                    "The provided schema includes operations that are not supported by the client generation."));
+            Assert.assertTrue(output.contains("Subscription \"MySub\" is not supported yet."), output);
         } catch (BLauncherException | IOException e) {
             Assert.fail(e.getMessage());
         }

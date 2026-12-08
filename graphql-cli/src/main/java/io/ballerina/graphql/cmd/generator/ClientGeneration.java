@@ -31,12 +31,12 @@ import io.ballerina.graphql.exception.SDLValidationException;
 import io.ballerina.graphql.exception.ValidationException;
 import io.ballerina.graphql.generator.client.GraphqlClientProject;
 import io.ballerina.graphql.generator.client.exception.ClientCodeGenerationException;
+import io.ballerina.graphql.generator.client.exception.ClientGenerationException;
 import io.ballerina.graphql.generator.client.generator.ClientCodeGenerator;
 import io.ballerina.graphql.generator.client.pojo.Extension;
 import io.ballerina.graphql.generator.introspection.IntrospectionException;
 import io.ballerina.graphql.generator.utils.CodeGeneratorUtils;
 import io.ballerina.graphql.generator.utils.GeneratedFile;
-import io.ballerina.graphql.generator.utils.GeneratorContext;
 import io.ballerina.graphql.validator.ConfigValidator;
 import io.ballerina.graphql.validator.QueryValidator;
 import org.yaml.snakeyaml.Yaml;
@@ -66,6 +66,8 @@ public class ClientGeneration implements Generator {
 
     private static final String ERROR_MISSING_DOCUMENTS =
             "The balGraphQL.toml file is missing the \"documents\" field, which is required for client generation.";
+    private static final String NO_URL = null;
+    private static final Map<String, String> NO_HEADERS = null;
 
     private final GenerationContext context;
     private final BalGraphqlConfig balGraphqlConfig;
@@ -154,17 +156,21 @@ public class ClientGeneration implements Generator {
     public void generate() throws GenerationException {
         for (GraphqlClientProject project : this.projects) {
             try {
-                List<GeneratedFile> sources =
-                        this.clientCodeGenerator.generateBalSources(project, GeneratorContext.CLI);
+                List<GeneratedFile> sources = this.balGraphqlConfig == null
+                        ? this.clientCodeGenerator.generateBalSources(project)
+                        : this.clientCodeGenerator.generateBalSources(project, endpointUrl(), NO_HEADERS);
                 this.generatedSources.put(project, LicenseHeader.addTo(sources, this.licenseHeader));
-            } catch (ClientCodeGenerationException e) {
+            } catch (ClientGenerationException e) {
                 throw new GenerationException(e);
-            } catch (NullPointerException e) {
-                throw new GenerationException(new ClientCodeGenerationException(
-                        "The provided schema includes operations that are not "
-                                + "supported by the client generation.", project.getName()));
             }
         }
+    }
+
+    // The schema headers of balGraphQL.toml are only used to fetch the schema, so the client gets no auth config.
+    // An introspected endpoint is the GraphQL service itself, so it is the default service URL.
+    private String endpointUrl() {
+        SchemaConfig schemaConfig = this.balGraphqlConfig.schema();
+        return schemaConfig.source() == SchemaSource.INTROSPECTION ? schemaConfig.endpoint() : NO_URL;
     }
 
     @Override
