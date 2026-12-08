@@ -84,7 +84,10 @@ public const CHUNKING_ALWAYS = "ALWAYS";
 public const CHUNKING_NEVER = "NEVER";
 
 public type CountryResponse record {|
+    *graphql:GenericResponseWithErrors;
     record {|
-        string name;
-    |}? country;
+        record {|
+            string name;
+        |}? country;
+    |} data;
 |};

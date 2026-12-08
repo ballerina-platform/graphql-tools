@@ -37,7 +37,9 @@ import java.util.stream.Stream;
 
 /**
  * Writes the {@code types.bal} file of a client: the connection config types, then the API keys config, input
- * types, enums and the response type of each operation.
+ * types, enums and the response type of each operation. A response type includes
+ * {@code graphql:GenericResponseWithErrors}, so the {@code query} and {@code mutate} functions of the
+ * {@code graphql:Client} bind the whole response to it.
  */
 public final class TypesEmitter {
 
@@ -54,7 +56,10 @@ public final class TypesEmitter {
             + "@display {label: \"\", kind: \"password\"}%nstring %s;";
     private static final String FIELD_FORMAT = "%s %s;";
     private static final String INLINE_RECORD_FORMAT = "record {|%n%s%n|}";
-    private static final String RESPONSE_TYPE_FORMAT = "public type %s %s;";
+    private static final String RESPONSE_TYPE_FORMAT = "public type %s record {|%n"
+            + "*graphql:GenericResponseWithErrors;%n"
+            + "%s data;%n"
+            + "|};";
     private static final boolean NOT_ID = false;
     private static final String NEW_LINE = System.lineSeparator();
     private static final String BLANK_LINE = NEW_LINE + NEW_LINE;

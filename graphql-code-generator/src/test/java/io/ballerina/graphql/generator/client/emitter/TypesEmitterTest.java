@@ -125,9 +125,12 @@ public class TypesEmitterTest {
                 |};
 
                 public type CountryResponse record {|
+                    *graphql:GenericResponseWithErrors;
                     record {|
-                        string name;
-                    |}? country;
+                        record {|
+                            string name;
+                        |}? country;
+                    |} data;
                 |};
                 """);
     }
@@ -159,16 +162,19 @@ public class TypesEmitterTest {
                 }
 
                 public type CountriesResponse record {|
+                    *graphql:GenericResponseWithErrors;
                     record {|
-                        string code;
-                        Status? status;
                         record {|
-                            string? name;
-                        |}[]? languages;
-                        record {|
-                            string name;
-                        |} continent;
-                    |}[] countries;
+                            string code;
+                            Status? status;
+                            record {|
+                                string? name;
+                            |}[]? languages;
+                            record {|
+                                string name;
+                            |} continent;
+                        |}[] countries;
+                    |} data;
                 |};
                 """);
     }
@@ -183,15 +189,21 @@ public class TypesEmitterTest {
         Assert.assertEquals(afterConnectionConfig(types), """
 
                 public type CountryResponse record {|
+                    *graphql:GenericResponseWithErrors;
                     record {|
-                        string name;
-                    |}? country;
+                        record {|
+                            string name;
+                        |}? country;
+                    |} data;
                 |};
 
                 public type CountriesResponse record {|
+                    *graphql:GenericResponseWithErrors;
                     record {|
-                        string name;
-                    |}[] countries;
+                        record {|
+                            string name;
+                        |}[] countries;
+                    |} data;
                 |};
                 """);
     }
