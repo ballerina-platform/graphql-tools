@@ -1,9 +1,0 @@
-schema: src/test/resources/specs/schema.graphql
-documents:
-  - src/test/resources/specs/queries/country-queries.graphql
-extensions:
-  endpoints:
-    default:
-      url: http://localhost:9090/graphql
-      headers:
-        { "Authorization": "Basic token" }
