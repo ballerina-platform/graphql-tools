@@ -26,15 +26,12 @@ import io.ballerina.graphql.generator.client.mapper.ClientModelMapper;
 import org.ballerinalang.formatter.core.Formatter;
 import org.ballerinalang.formatter.core.FormatterException;
 import org.testng.Assert;
-import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Tests writing the types file of a client.
@@ -79,60 +76,22 @@ public class TypesEmitterTest {
                     }
                     """)));
 
-    @Test(description = "Test writing the whole types file of a client without authentication")
+    @Test(description = "Test writing the whole types file of a client")
     public void testEmit() throws ClientGenerationException, FormatterException, IOException {
-        Assert.assertEquals(emit("query country { country(code: \"LK\") { name } }", null),
+        Assert.assertEquals(emit("query country { country(code: \"LK\") { name } }"),
                 resource("clientGen/types/types.bal"));
     }
 
-    @DataProvider(name = "authFields")
-    public Object[][] authFields() {
-        return new Object[][]{
-                {"Basic dXNlcjpwYXNz", "graphql:CredentialsConfig"},
-                {"Bearer token", "graphql:BearerTokenConfig"}
-        };
-    }
-
-    @Test(description = "Test writing the auth field of the connection config", dataProvider = "authFields")
-    public void testEmitAuthField(String authorization, String expectedAuthType)
-            throws ClientGenerationException, FormatterException {
-        String types = emit("query country { country(code: \"LK\") { name } }",
-                headers("Authorization", authorization));
+    @Test(description = "Test that the connection config has the headers sent with each request")
+    public void testEmitHeadersField() throws ClientGenerationException, FormatterException {
+        String types = emit("query country { country(code: \"LK\") { name } }");
 
         Assert.assertTrue(types.contains("""
                 public type ConnectionConfig record {|
-                    # Configurations related to client authentication
-                    %s auth;
+                    # Headers sent with every request, such as an `Authorization` header or an API key
+                    map<string|string[]> headers?;
                     # Configurations related to HTTP/1.x protocol
-                """.formatted(expectedAuthType)), types);
-    }
-
-    @Test(description = "Test writing the API keys config")
-    public void testEmitApiKeysConfig() throws ClientGenerationException, FormatterException {
-        String types = emit("query country { country(code: \"LK\") { name } }",
-                headers("x-api-key", "key", "Token", "token"));
-
-        Assert.assertEquals(afterConnectionConfig(types), """
-
-                # Provides the API keys sent as headers with each request.
-                public type ApiKeysConfig record {|
-                    # The value of the `x-api-key` header
-                    @display {label: "", kind: "password"}
-                    string x\\-api\\-key;
-                    # The value of the `Token` header
-                    @display {label: "", kind: "password"}
-                    string Token;
-                |};
-
-                public type CountryResponse record {|
-                    *graphql:GenericResponseWithErrors;
-                    record {|
-                        record {|
-                            string name;
-                        |}? country;
-                    |} data;
-                |};
-                """);
+                """), types);
     }
 
     @Test(description = "Test writing the input types, enums and nested response types the operations use")
@@ -146,7 +105,7 @@ public class TypesEmitterTest {
                         continent { name }
                     }
                 }
-                """, null);
+                """);
 
         Assert.assertEquals(afterConnectionConfig(types), """
 
@@ -184,7 +143,7 @@ public class TypesEmitterTest {
         String types = emit("""
                 query country { country(code: "LK") { name } }
                 query countries { countries { name } }
-                """, null);
+                """);
 
         Assert.assertEquals(afterConnectionConfig(types), """
 
@@ -208,22 +167,12 @@ public class TypesEmitterTest {
                 """);
     }
 
-    private static String emit(String document, Map<String, String> headers)
-            throws ClientGenerationException, FormatterException {
-        return Formatter.format(TypesEmitter.emit(MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL,
-                headers)));
+    private static String emit(String document) throws ClientGenerationException, FormatterException {
+        return Formatter.format(TypesEmitter.emit(MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL)));
     }
 
     private static String afterConnectionConfig(String types) {
         return types.substring(types.indexOf(LAST_CONNECTION_CONFIG_LINE) + LAST_CONNECTION_CONFIG_LINE.length());
-    }
-
-    private static Map<String, String> headers(String... namesAndValues) {
-        Map<String, String> headers = new LinkedHashMap<>();
-        for (int i = 0; i < namesAndValues.length; i += 2) {
-            headers.put(namesAndValues[i], namesAndValues[i + 1]);
-        }
-        return headers;
     }
 
     private static String resource(String path) throws IOException {

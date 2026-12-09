@@ -18,13 +18,11 @@
 
 package io.ballerina.graphql.generator.client.emitter;
 
-import io.ballerina.graphql.generator.client.model.AuthConfigModel;
 import io.ballerina.graphql.generator.client.model.ClientModel;
 import io.ballerina.graphql.generator.client.model.EndpointModel;
 import org.ballerinalang.formatter.core.Formatter;
 import org.ballerinalang.formatter.core.FormatterException;
 import org.testng.Assert;
-import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.util.List;
@@ -35,56 +33,19 @@ import java.util.List;
 public class ConfigEmitterTest {
 
     private static final String CLIENT_NAME = "GraphqlClient";
-    private static final String URL = "http://localhost:9090/graphql";
     private static final String NO_URL = null;
-    private static final List<String> NO_API_KEYS = List.of();
-    private static final String SERVICE_URL = """
-            # The URL of the GraphQL service
-            configurable string serviceUrl = "http://localhost:9090/graphql";
-            """;
 
-    @DataProvider(name = "auth")
-    public Object[][] auth() {
-        return new Object[][]{
-                {AuthConfigModel.Kind.NONE, NO_API_KEYS, SERVICE_URL},
-                {AuthConfigModel.Kind.BASIC, NO_API_KEYS, SERVICE_URL + """
-
-                        # The username for basic authentication
-                        configurable string username = ?;
-
-                        # The password for basic authentication
-                        configurable string password = ?;
-                        """},
-                {AuthConfigModel.Kind.BEARER, NO_API_KEYS, SERVICE_URL + """
-
-                        # The token for bearer token authentication
-                        configurable string token = ?;
-                        """},
-                {AuthConfigModel.Kind.NONE, List.of("x-api-key"), SERVICE_URL + """
-
-                        # The API keys sent as headers with each request
-                        configurable ApiKeysConfig apiKeysConfig = ?;
-                        """},
-                {AuthConfigModel.Kind.BEARER, List.of("x-api-key"), SERVICE_URL + """
-
-                        # The token for bearer token authentication
-                        configurable string token = ?;
-
-                        # The API keys sent as headers with each request
-                        configurable ApiKeysConfig apiKeysConfig = ?;
-                        """}
-        };
-    }
-
-    @Test(description = "Test writing the configurable values for each kind of authentication", dataProvider = "auth")
-    public void testEmit(AuthConfigModel.Kind kind, List<String> apiKeyHeaders, String expected)
-            throws FormatterException {
-        Assert.assertEquals(emit(URL, new AuthConfigModel(kind, apiKeyHeaders)), expected);
+    @Test(description = "Test that the endpoint is the default service URL")
+    public void testEmit() throws FormatterException {
+        Assert.assertEquals(emit("http://localhost:9090/graphql"), """
+                # The URL of the GraphQL service
+                configurable string serviceUrl = "http://localhost:9090/graphql";
+                """);
     }
 
     @Test(description = "Test that the service URL must be set in Config.toml when there is no endpoint")
     public void testEmitWithoutEndpoint() throws FormatterException {
-        Assert.assertEquals(emit(NO_URL, new AuthConfigModel(AuthConfigModel.Kind.NONE, NO_API_KEYS)), """
+        Assert.assertEquals(emit(NO_URL), """
                 # The URL of the GraphQL service
                 configurable string serviceUrl = ?;
                 """);
@@ -92,15 +53,14 @@ public class ConfigEmitterTest {
 
     @Test(description = "Test that quotes and backslashes in the endpoint are escaped")
     public void testEmitEscapedUrl() throws FormatterException {
-        Assert.assertEquals(emit("http://localhost/a\"b\\c", new AuthConfigModel(AuthConfigModel.Kind.NONE,
-                NO_API_KEYS)), """
+        Assert.assertEquals(emit("http://localhost/a\"b\\c"), """
                 # The URL of the GraphQL service
                 configurable string serviceUrl = "http://localhost/a\\"b\\\\c";
                 """);
     }
 
-    private static String emit(String url, AuthConfigModel auth) throws FormatterException {
-        return Formatter.format(ConfigEmitter.emit(new ClientModel(CLIENT_NAME, new EndpointModel(url), auth,
+    private static String emit(String url) throws FormatterException {
+        return Formatter.format(ConfigEmitter.emit(new ClientModel(CLIENT_NAME, new EndpointModel(url),
                 List.of(), List.of(), List.of())));
     }
 }

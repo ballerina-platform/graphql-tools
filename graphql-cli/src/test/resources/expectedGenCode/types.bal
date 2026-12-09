@@ -3,6 +3,8 @@ import ballerina/graphql;
 # Client configuration details.
 @display {label: "Connection Config"}
 public type ConnectionConfig record {|
+    # Headers sent with every request, such as an `Authorization` header or an API key
+    map<string|string[]> headers?;
     # Configurations related to HTTP/1.x protocol
     ClientHttp1Settings http1Settings?;
     # The maximum time to wait (in seconds) for a response before closing the connection

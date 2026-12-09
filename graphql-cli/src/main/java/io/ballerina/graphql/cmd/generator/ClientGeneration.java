@@ -67,7 +67,6 @@ public class ClientGeneration implements Generator {
     private static final String ERROR_MISSING_DOCUMENTS =
             "The balGraphQL.toml file is missing the \"documents\" field, which is required for client generation.";
     private static final String NO_URL = null;
-    private static final Map<String, String> NO_HEADERS = null;
 
     private final GenerationContext context;
     private final BalGraphqlConfig balGraphqlConfig;
@@ -158,7 +157,7 @@ public class ClientGeneration implements Generator {
             try {
                 List<GeneratedFile> sources = this.balGraphqlConfig == null
                         ? this.clientCodeGenerator.generateBalSources(project)
-                        : this.clientCodeGenerator.generateBalSources(project, endpointUrl(), NO_HEADERS);
+                        : this.clientCodeGenerator.generateBalSources(project, endpointUrl());
                 this.generatedSources.put(project, LicenseHeader.addTo(sources, this.licenseHeader));
             } catch (ClientGenerationException e) {
                 throw new GenerationException(e);
@@ -166,7 +165,6 @@ public class ClientGeneration implements Generator {
         }
     }
 
-    // The schema headers of balGraphQL.toml are only used to fetch the schema, so the client gets no auth config.
     // An introspected endpoint is the GraphQL service itself, so it is the default service URL.
     private String endpointUrl() {
         SchemaConfig schemaConfig = this.balGraphqlConfig.schema();

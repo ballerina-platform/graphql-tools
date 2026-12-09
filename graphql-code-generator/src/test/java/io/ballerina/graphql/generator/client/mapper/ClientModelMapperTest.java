@@ -23,7 +23,6 @@ import graphql.schema.GraphQLSchema;
 import graphql.schema.idl.SchemaParser;
 import graphql.schema.idl.UnExecutableSchemaGenerator;
 import io.ballerina.graphql.generator.client.exception.ClientGenerationException;
-import io.ballerina.graphql.generator.client.model.AuthConfigModel;
 import io.ballerina.graphql.generator.client.model.ClientModel;
 import io.ballerina.graphql.generator.client.model.OperationModel;
 import io.ballerina.graphql.generator.client.model.ParameterModel;
@@ -36,9 +35,7 @@ import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Tests building the client model from a schema and query documents.
@@ -281,32 +278,11 @@ public class ClientModelMapperTest {
     public void testDocuments() throws ClientGenerationException {
         ClientModel client = MAPPER.map(CLIENT_NAME, List.of(
                 Parser.parse("query country($code: ID!) { country(code: $code) { name } }"),
-                Parser.parse("query countries { countries { name } }")), URL, null);
+                Parser.parse("query countries { countries { name } }")), URL);
         Assert.assertEquals(client.clientName(), CLIENT_NAME);
         Assert.assertEquals(client.endpoint().url(), URL);
         Assert.assertEquals(client.operations().stream().map(OperationModel::name).toList(),
                 List.of("country", "countries"));
-    }
-
-    @DataProvider(name = "headers")
-    public Object[][] headers() {
-        return new Object[][]{
-                {null, new AuthConfigModel(AuthConfigModel.Kind.NONE, List.of())},
-                {headers("Authorization", "Basic dXNlcjpwYXNz"), new AuthConfigModel(AuthConfigModel.Kind.BASIC,
-                        List.of())},
-                {headers("authorization", "bearer token"), new AuthConfigModel(AuthConfigModel.Kind.BEARER,
-                        List.of())},
-                {headers("Authorization", "Bearer token", "Header1", "a", "Header2", "b"),
-                        new AuthConfigModel(AuthConfigModel.Kind.BEARER, List.of("Header1", "Header2"))},
-                {headers("Authorization", "my-api-key"), new AuthConfigModel(AuthConfigModel.Kind.NONE,
-                        List.of("Authorization"))}
-        };
-    }
-
-    @Test(description = "Test mapping the configured headers to the client authentication", dataProvider = "headers")
-    public void testAuth(Map<String, String> headers, AuthConfigModel expected) throws ClientGenerationException {
-        ClientModel client = MAPPER.map(CLIENT_NAME, List.of(Parser.parse("query type { type }")), URL, headers);
-        Assert.assertEquals(client.auth(), expected);
     }
 
     @DataProvider(name = "unsupportedDocuments")
@@ -332,7 +308,7 @@ public class ClientModelMapperTest {
             dataProvider = "unsupportedDocuments")
     public void testUnsupportedDocuments(String document, String expectedMessage) {
         ClientGenerationException error = Assert.expectThrows(ClientGenerationException.class,
-                () -> MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL, null));
+                () -> MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL));
         Assert.assertEquals(error.getMessage(), expectedMessage);
     }
 
@@ -340,25 +316,17 @@ public class ClientModelMapperTest {
     public void testMissingMutationType() {
         ClientModelMapper mapper = new ClientModelMapper(schema("type Query { a: Int }"));
         ClientGenerationException error = Assert.expectThrows(ClientGenerationException.class,
-                () -> mapper.map(CLIENT_NAME, List.of(Parser.parse("mutation add { a }")), URL, null));
+                () -> mapper.map(CLIENT_NAME, List.of(Parser.parse("mutation add { a }")), URL));
         Assert.assertEquals(error.getMessage(),
                 "Operation \"add\" is a mutation, but the schema has no mutation type.");
     }
 
     private static ClientModel map(String document) throws ClientGenerationException {
-        return MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL, null);
+        return MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL);
     }
 
     private static OperationModel operation(String document) throws ClientGenerationException {
         return map(document).operations().get(0);
-    }
-
-    private static Map<String, String> headers(String... namesAndValues) {
-        Map<String, String> headers = new LinkedHashMap<>();
-        for (int i = 0; i < namesAndValues.length; i += 2) {
-            headers.put(namesAndValues[i], namesAndValues[i + 1]);
-        }
-        return headers;
     }
 
     private static GraphQLSchema schema(String sdl) {

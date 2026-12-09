@@ -41,7 +41,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -55,7 +54,6 @@ public class ClientCodeGenerator extends CodeGenerator {
     public static final String CONFIG_FILE_NAME = "config.bal";
     private static final String CLIENT_NAME = "GraphqlClient";
     private static final String NO_URL = null;
-    private static final Map<String, String> NO_HEADERS = null;
     private static final String ERROR_READ_DOCUMENT = "Could not read the document \"%s\": %s";
     private static final String ERROR_FORMAT = "Could not format the generated %s file: %s";
     private static final String ERROR_WRITE = "Could not write the generated files: %s";
@@ -71,7 +69,7 @@ public class ClientCodeGenerator extends CodeGenerator {
     }
 
     /**
-     * Generates the client files, taking the endpoint URL and headers from the {@code extensions} of a
+     * Generates the client files, taking the endpoint URL from the {@code extensions} of a
      * {@code graphql.config.yaml} project.
      *
      * @param project the client project
@@ -80,8 +78,7 @@ public class ClientCodeGenerator extends CodeGenerator {
      */
     public List<GeneratedFile> generateBalSources(GraphqlClientProject project) throws ClientGenerationException {
         Default endpoint = defaultEndpoint(project.getExtensions());
-        return endpoint == null ? generateBalSources(project, NO_URL, NO_HEADERS)
-                : generateBalSources(project, endpoint.getUrl(), endpoint.getHeaders());
+        return generateBalSources(project, endpoint == null ? NO_URL : endpoint.getUrl());
     }
 
     /**
@@ -89,14 +86,13 @@ public class ClientCodeGenerator extends CodeGenerator {
      *
      * @param project     the client project
      * @param endpointUrl the default URL of the GraphQL service, or null if it must be set in {@code Config.toml}
-     * @param headers     the headers sent with each request, used for the auth and API keys config, or null
      * @return the generated files
      * @throws ClientGenerationException if the client cannot be generated
      */
-    public List<GeneratedFile> generateBalSources(GraphqlClientProject project, String endpointUrl,
-                                                Map<String, String> headers) throws ClientGenerationException {
+    public List<GeneratedFile> generateBalSources(GraphqlClientProject project, String endpointUrl)
+            throws ClientGenerationException {
         ClientModel model = new ClientModelMapper(project.getGraphQLSchema())
-                .map(CLIENT_NAME, documents(project.getDocuments()), endpointUrl, headers);
+                .map(CLIENT_NAME, documents(project.getDocuments()), endpointUrl);
         return List.of(
                 source(project, GeneratedFile.GenFileType.GEN_SRC, CLIENT_FILE_NAME, model, ClientEmitter::emit),
                 source(project, GeneratedFile.GenFileType.MODEL_SRC, TYPES_FILE_NAME, model, TypesEmitter::emit),

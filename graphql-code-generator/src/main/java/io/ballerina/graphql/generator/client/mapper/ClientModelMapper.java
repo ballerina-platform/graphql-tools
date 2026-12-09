@@ -44,7 +44,6 @@ import graphql.schema.GraphQLSchema;
 import graphql.schema.GraphQLType;
 import graphql.schema.GraphQLTypeUtil;
 import io.ballerina.graphql.generator.client.exception.ClientGenerationException;
-import io.ballerina.graphql.generator.client.model.AuthConfigModel;
 import io.ballerina.graphql.generator.client.model.ClientModel;
 import io.ballerina.graphql.generator.client.model.EndpointModel;
 import io.ballerina.graphql.generator.client.model.OperationModel;
@@ -77,9 +76,6 @@ public final class ClientModelMapper {
     private static final String TYPENAME_FIELD = "__typename";
     private static final TypeModel TYPENAME_TYPE = TypeModel.named(Scalar.STRING.getBallerinaType(), false);
     private static final String RESPONSE_SUFFIX = "Response";
-    private static final String AUTHORIZATION_HEADER = "Authorization";
-    private static final String BASIC_SCHEME = "basic ";
-    private static final String BEARER_SCHEME = "bearer ";
     private static final String DOCUMENT_SEPARATOR = System.lineSeparator();
     private static final ResponseTypeModel NO_SELECTION = null;
     private static final String NO_NAME = null;
@@ -110,12 +106,11 @@ public final class ClientModelMapper {
      * @param clientName  the name of the generated client class
      * @param documents   the parsed query documents
      * @param endpointUrl the GraphQL endpoint URL, or null
-     * @param headers     the headers configured for the endpoint, or null; only their names are kept
      * @return the client model
      * @throws ClientGenerationException if an operation cannot be generated
      */
-    public ClientModel map(String clientName, List<Document> documents, String endpointUrl,
-                           Map<String, String> headers) throws ClientGenerationException {
+    public ClientModel map(String clientName, List<Document> documents, String endpointUrl)
+            throws ClientGenerationException {
         Map<String, FragmentDefinition> fragments = new LinkedHashMap<>();
         documents.stream()
                 .flatMap(document -> document.getDefinitionsOfType(FragmentDefinition.class).stream())
@@ -131,8 +126,8 @@ public final class ClientModelMapper {
                 }
             }
         }
-        return new ClientModel(clientName, new EndpointModel(endpointUrl), auth(headers),
-                List.copyOf(operations.values()), inputTypes(usedTypes.values()), enums(usedTypes.values()));
+        return new ClientModel(clientName, new EndpointModel(endpointUrl), List.copyOf(operations.values()),
+                inputTypes(usedTypes.values()), enums(usedTypes.values()));
     }
 
     private OperationModel operation(OperationDefinition operation, Map<String, FragmentDefinition> fragments,
@@ -323,24 +318,5 @@ public final class ClientModelMapper {
 
     private static String responseTypeName(String operationName) {
         return Character.toUpperCase(operationName.charAt(0)) + operationName.substring(1) + RESPONSE_SUFFIX;
-    }
-
-    private static AuthConfigModel auth(Map<String, String> headers) {
-        AuthConfigModel.Kind kind = AuthConfigModel.Kind.NONE;
-        List<String> apiKeyHeaders = new ArrayList<>();
-        if (headers != null) {
-            for (Map.Entry<String, String> header : headers.entrySet()) {
-                String value = header.getValue() == null ? "" : header.getValue().toLowerCase(Locale.ROOT);
-                if (AUTHORIZATION_HEADER.equalsIgnoreCase(header.getKey()) && value.startsWith(BASIC_SCHEME)) {
-                    kind = AuthConfigModel.Kind.BASIC;
-                } else if (AUTHORIZATION_HEADER.equalsIgnoreCase(header.getKey())
-                        && value.startsWith(BEARER_SCHEME)) {
-                    kind = AuthConfigModel.Kind.BEARER;
-                } else {
-                    apiKeyHeaders.add(header.getKey());
-                }
-            }
-        }
-        return new AuthConfigModel(kind, apiKeyHeaders);
     }
 }

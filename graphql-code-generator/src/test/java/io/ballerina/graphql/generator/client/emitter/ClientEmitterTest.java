@@ -26,15 +26,12 @@ import io.ballerina.graphql.generator.client.mapper.ClientModelMapper;
 import org.ballerinalang.formatter.core.Formatter;
 import org.ballerinalang.formatter.core.FormatterException;
 import org.testng.Assert;
-import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Tests writing the client file.
@@ -65,50 +62,34 @@ public class ClientEmitterTest {
                     }
                     """)));
 
-    @Test(description = "Test writing the whole client file without authentication")
+    @Test(description = "Test writing the whole client file")
     public void testEmit() throws ClientGenerationException, FormatterException, IOException {
         Assert.assertEquals(emit("""
                 query country($code: ID!) { country(code: $code) { name } }
                 mutation addCountry($name: String!) { addCountry(name: $name) { code } }
-                """, null), resource("clientGen/client/client.bal"));
+                """), resource("clientGen/client/client.bal"));
     }
 
-    @DataProvider(name = "auth")
-    public Object[][] auth() {
-        return new Object[][]{
-                {headers(), "string serviceUrl, ConnectionConfig config = {}"},
-                {headers("Authorization", "Basic dXNlcjpwYXNz"), "string serviceUrl, ConnectionConfig config"},
-                {headers("Authorization", "Bearer token"), "string serviceUrl, ConnectionConfig config"},
-                {headers("x-api-key", "key"),
-                        "string serviceUrl, ApiKeysConfig apiKeysConfig, ConnectionConfig config = {}"},
-                {headers("Authorization", "Bearer token", "x-api-key", "key"),
-                        "string serviceUrl, ConnectionConfig config, ApiKeysConfig apiKeysConfig"}
-        };
-    }
-
-    @Test(description = "Test writing the init parameters for each kind of authentication", dataProvider = "auth")
-    public void testEmitInitParameters(Map<String, String> headers, String expectedParameters)
-            throws ClientGenerationException, FormatterException {
-        String client = emit(COUNTRY_QUERY, headers);
-
-        Assert.assertTrue(client.contains("public isolated function init(" + expectedParameters
-                + ") returns graphql:ClientError? {"), client);
-    }
-
-    @Test(description = "Test that the API keys are stored and sent as headers with each request")
-    public void testEmitApiKeys() throws ClientGenerationException, FormatterException {
-        String client = emit(COUNTRY_QUERY, headers("x-api-key", "key"));
+    @Test(description = "Test that the headers of the connection config are stored and sent with each request")
+    public void testEmitHeaders() throws ClientGenerationException, FormatterException {
+        String client = emit(COUNTRY_QUERY);
 
         Assert.assertTrue(client.contains("""
                     final graphql:Client graphqlClient;
-                    final readonly & ApiKeysConfig apiKeysConfig;
+                    final readonly & map<string|string[]> headers;
                 """), client);
         Assert.assertTrue(client.contains("""
+                    public isolated function init(string serviceUrl, ConnectionConfig config = {}) \
+                returns graphql:ClientError? {
                         self.graphqlClient = check new (serviceUrl, toClientConfiguration(config));
-                        self.apiKeysConfig = apiKeysConfig.cloneReadOnly();
+                        self.headers = (config?.headers ?: {}).cloneReadOnly();
+                    }
                 """), client);
         Assert.assertTrue(client.contains("""
-                        return self.graphqlClient->query(document, {"code": code}, headers = self.apiKeysConfig);
+                        return self.graphqlClient->query(document, {"code": code}, headers = self.headers);
+                """), client);
+        Assert.assertTrue(client.contains("""
+                    var {http1Settings, headers: _, ...otherSettings} = config;
                 """), client);
     }
 
@@ -119,20 +100,21 @@ public class ClientEmitterTest {
                     countries(filter: $filter, type: $type) { name }
                     country(code: $code) { name }
                 }
-                """, null);
+                """);
 
         Assert.assertTrue(client.contains("""
                     remote isolated function countries(string code, CountryFilter? filter = (), string? 'type = ()) \
                 returns CountriesResponse|graphql:ClientError {
                 """), client);
         Assert.assertTrue(client.contains("""
-                        return self.graphqlClient->query(document, {"code": code, "filter": filter, "type": 'type});
+                        return self.graphqlClient->query(document, {"code": code, "filter": filter, "type": 'type}, \
+                headers = self.headers);
                 """), client);
     }
 
     @Test(description = "Test writing a function without variables")
     public void testEmitWithoutVariables() throws ClientGenerationException, FormatterException {
-        String client = emit("query countries { countries { name } }", null);
+        String client = emit("query countries { countries { name } }");
 
         Assert.assertTrue(client.contains("""
                     remote isolated function countries() returns CountriesResponse|graphql:ClientError {
@@ -141,32 +123,22 @@ public class ClientEmitterTest {
                     name
                   }
                 }`;
-                        return self.graphqlClient->query(document);
+                        return self.graphqlClient->query(document, headers = self.headers);
                     }
                 """), client);
     }
 
     @Test(description = "Test that backticks and interpolations in the document are escaped")
     public void testEmitEscapedDocument() throws ClientGenerationException, FormatterException {
-        String client = emit("query country { country(code: \"a`b${c}\") { name } }", null);
+        String client = emit("query country { country(code: \"a`b${c}\") { name } }");
 
         Assert.assertTrue(client.contains("""
                   country(code: "a${"`"}b${"${"}c}") {
                 """), client);
     }
 
-    private static String emit(String document, Map<String, String> headers)
-            throws ClientGenerationException, FormatterException {
-        return Formatter.format(ClientEmitter.emit(MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL,
-                headers)));
-    }
-
-    private static Map<String, String> headers(String... namesAndValues) {
-        Map<String, String> headers = new LinkedHashMap<>();
-        for (int i = 0; i < namesAndValues.length; i += 2) {
-            headers.put(namesAndValues[i], namesAndValues[i + 1]);
-        }
-        return headers;
+    private static String emit(String document) throws ClientGenerationException, FormatterException {
+        return Formatter.format(ClientEmitter.emit(MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL)));
     }
 
     private static String resource(String path) throws IOException {

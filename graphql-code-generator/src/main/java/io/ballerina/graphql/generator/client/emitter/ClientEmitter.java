@@ -18,7 +18,6 @@
 
 package io.ballerina.graphql.generator.client.emitter;
 
-import io.ballerina.graphql.generator.client.model.AuthConfigModel;
 import io.ballerina.graphql.generator.client.model.ClientModel;
 import io.ballerina.graphql.generator.client.model.OperationModel;
 import io.ballerina.graphql.generator.client.model.ParameterModel;
@@ -34,30 +33,21 @@ import java.util.stream.Collectors;
 
 /**
  * Writes the {@code client.bal} file: a client class with a remote function for each operation. Each function
- * sends its GraphQL document with the {@code query} or {@code mutate} function of the {@code graphql:Client} and
- * binds the response to the operation's response type.
+ * sends its GraphQL document with the {@code query} or {@code mutate} function of the {@code graphql:Client},
+ * together with the headers given in the connection config, and binds the response to the operation's response type.
  */
 public final class ClientEmitter {
 
     private static final String TEMPLATE = "templates/client/client_file.bal";
     private static final String FUNCTION_TEMPLATE = "templates/client/remote_function.bal";
     private static final String NAME = "name";
-    private static final String API_KEYS_FIELD = "apiKeysField";
-    private static final String INIT_PARAMETERS = "initParameters";
-    private static final String API_KEYS_INIT = "apiKeysInit";
     private static final String FUNCTIONS = "functions";
     private static final String PARAMETERS = "parameters";
     private static final String RESPONSE_TYPE = "responseType";
     private static final String DOCUMENT = "document";
     private static final String METHOD = "method";
     private static final String ARGUMENTS = "arguments";
-    private static final String SERVICE_URL_PARAMETER = "string serviceUrl";
-    private static final String CONFIG_PARAMETER = "ConnectionConfig config";
-    private static final String OPTIONAL_CONFIG_PARAMETER = "ConnectionConfig config = {}";
-    private static final String API_KEYS_PARAMETER = "ApiKeysConfig apiKeysConfig";
-    private static final String API_KEYS_FIELD_DECLARATION = "final readonly & ApiKeysConfig apiKeysConfig;";
-    private static final String API_KEYS_ASSIGNMENT = "self.apiKeysConfig = apiKeysConfig.cloneReadOnly();";
-    private static final String API_KEYS_HEADERS = "headers = self.apiKeysConfig";
+    private static final String HEADERS_ARGUMENT = "headers = self.headers";
     private static final String QUERY_METHOD = "query";
     private static final String MUTATE_METHOD = "mutate";
     private static final String DOCUMENT_ARGUMENT = "document";
@@ -82,36 +72,14 @@ public final class ClientEmitter {
      * @return the file content
      */
     public static String emit(ClientModel model) {
-        boolean hasApiKeys = !model.auth().apiKeyHeaders().isEmpty();
         return TemplateLoader.fill(TEMPLATE, Map.of(
                 NAME, model.clientName(),
-                API_KEYS_FIELD, hasApiKeys ? NEW_LINE + API_KEYS_FIELD_DECLARATION : "",
-                INIT_PARAMETERS, String.join(LIST_SEPARATOR, initParameters(model.auth())),
-                API_KEYS_INIT, hasApiKeys ? NEW_LINE + API_KEYS_ASSIGNMENT : "",
                 FUNCTIONS, model.operations().stream()
-                        .map(operation -> BLANK_LINE + remoteFunction(operation, hasApiKeys))
+                        .map(operation -> BLANK_LINE + remoteFunction(operation))
                         .collect(Collectors.joining()))) + NEW_LINE;
     }
 
-    // The connection config is required when it holds the auth config, and optional parameters come last
-    private static List<String> initParameters(AuthConfigModel auth) {
-        boolean hasAuth = auth.kind() != AuthConfigModel.Kind.NONE;
-        boolean hasApiKeys = !auth.apiKeyHeaders().isEmpty();
-        List<String> parameters = new ArrayList<>();
-        parameters.add(SERVICE_URL_PARAMETER);
-        if (hasAuth) {
-            parameters.add(CONFIG_PARAMETER);
-        }
-        if (hasApiKeys) {
-            parameters.add(API_KEYS_PARAMETER);
-        }
-        if (!hasAuth) {
-            parameters.add(OPTIONAL_CONFIG_PARAMETER);
-        }
-        return parameters;
-    }
-
-    private static String remoteFunction(OperationModel operation, boolean hasApiKeys) {
+    private static String remoteFunction(OperationModel operation) {
         return TemplateLoader.fill(FUNCTION_TEMPLATE, Map.of(
                 NAME, operation.name(),
                 PARAMETERS, operation.parameters().stream()
@@ -120,7 +88,7 @@ public final class ClientEmitter {
                 RESPONSE_TYPE, operation.responseType().name(),
                 DOCUMENT, escapeTemplateText(operation.document()),
                 METHOD, operation.kind() == OperationModel.Kind.MUTATION ? MUTATE_METHOD : QUERY_METHOD,
-                ARGUMENTS, String.join(LIST_SEPARATOR, arguments(operation.parameters(), hasApiKeys))));
+                ARGUMENTS, String.join(LIST_SEPARATOR, arguments(operation.parameters()))));
     }
 
     private static String parameter(ParameterModel parameter) {
@@ -128,7 +96,7 @@ public final class ClientEmitter {
         return String.format(format, TypeEmitter.emit(parameter.type()), parameter.name());
     }
 
-    private static List<String> arguments(List<ParameterModel> parameters, boolean hasApiKeys) {
+    private static List<String> arguments(List<ParameterModel> parameters) {
         List<String> arguments = new ArrayList<>();
         arguments.add(DOCUMENT_ARGUMENT);
         if (!parameters.isEmpty()) {
@@ -136,9 +104,7 @@ public final class ClientEmitter {
                     .map(parameter -> String.format(VARIABLE_FORMAT, parameter.variableName(), parameter.name()))
                     .collect(Collectors.joining(LIST_SEPARATOR))));
         }
-        if (hasApiKeys) {
-            arguments.add(API_KEYS_HEADERS);
-        }
+        arguments.add(HEADERS_ARGUMENT);
         return arguments;
     }
 

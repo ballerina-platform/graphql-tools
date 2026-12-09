@@ -18,42 +18,22 @@
 
 package io.ballerina.graphql.generator.client.emitter;
 
-import io.ballerina.graphql.generator.client.model.AuthConfigModel;
 import io.ballerina.graphql.generator.client.model.ClientModel;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.Collectors;
-
 /**
- * Writes the {@code config.bal} file of a client: the configurable values the client is created with, which are
- * read from {@code Config.toml}. Secrets have no default value, so they are never written into the generated code.
+ * Writes the {@code config.bal} file of a client: the URL of the GraphQL service as a configurable value, so each
+ * environment (e.g. development or production) sets its own URL in {@code Config.toml} without changing the code.
  */
 public final class ConfigEmitter {
 
-    private static final String SERVICE_URL_FORMAT = """
-            # The URL of the GraphQL service
-            configurable string serviceUrl = %s;""";
-    private static final String BASIC_AUTH = """
-            # The username for basic authentication
-            configurable string username = ?;
-
-            # The password for basic authentication
-            configurable string password = ?;""";
-    private static final String BEARER_AUTH = """
-            # The token for bearer token authentication
-            configurable string token = ?;""";
-    private static final String API_KEYS = """
-            # The API keys sent as headers with each request
-            configurable ApiKeysConfig apiKeysConfig = ?;""";
+    private static final String SERVICE_URL_FORMAT = "# The URL of the GraphQL service%n"
+            + "configurable string serviceUrl = %s;%n";
     private static final String REQUIRED_VALUE = "?";
     private static final String STRING_LITERAL_FORMAT = "\"%s\"";
     private static final String BACKSLASH = "\\";
     private static final String ESCAPED_BACKSLASH = "\\\\";
     private static final String QUOTE = "\"";
     private static final String ESCAPED_QUOTE = "\\\"";
-    private static final String NEW_LINE = System.lineSeparator();
-    private static final String BLANK_LINE = NEW_LINE + NEW_LINE;
 
     private ConfigEmitter() {
     }
@@ -65,21 +45,7 @@ public final class ConfigEmitter {
      * @return the file content
      */
     public static String emit(ClientModel model) {
-        List<String> configurables = new ArrayList<>();
-        configurables.add(String.format(SERVICE_URL_FORMAT, serviceUrl(model.endpoint().url())));
-        AuthConfigModel auth = model.auth();
-        switch (auth.kind()) {
-            case BASIC -> configurables.add(BASIC_AUTH);
-            case BEARER -> configurables.add(BEARER_AUTH);
-            case NONE -> {
-            }
-        }
-        if (!auth.apiKeyHeaders().isEmpty()) {
-            configurables.add(API_KEYS);
-        }
-        return configurables.stream()
-                .map(configurable -> configurable.lines().collect(Collectors.joining(NEW_LINE)))
-                .collect(Collectors.joining(BLANK_LINE)) + NEW_LINE;
+        return String.format(SERVICE_URL_FORMAT, serviceUrl(model.endpoint().url()));
     }
 
     private static String serviceUrl(String url) {
