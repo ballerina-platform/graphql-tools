@@ -98,17 +98,10 @@ public class GraphqlCmdTest extends GraphqlTest {
         new CommandLine(graphqlCmd).parseArgs(args);
         try {
             graphqlCmd.execute();
-            Assert.assertTrue(Files.exists(this.tmpDir.resolve("client.bal")));
-            Assert.assertTrue(Files.exists(this.tmpDir.resolve("types.bal")));
-            String generatedClientContent = readContent(this.tmpDir.resolve("client.bal"));
-            String generatedTypesContent = readContent(this.tmpDir.resolve("types.bal"));
-
-            Path expectedClientFile = resourceDir.resolve(Paths.get("expectedGenCode", "client.bal"));
-            Path expectedTypesFile = resourceDir.resolve(Paths.get("expectedGenCode", "types.bal"));
-            String expectedClientContent = readContent(expectedClientFile);
-            String expectedTypesContent = readContent(expectedTypesFile);
-            Assert.assertEquals(generatedClientContent, expectedClientContent);
-            Assert.assertEquals(generatedTypesContent, expectedTypesContent);
+            for (String fileName : List.of("client.bal", "types.bal", "config.bal")) {
+                Assert.assertEquals(readContentWithFormat(this.tmpDir.resolve(fileName)),
+                        readContentWithFormat(resourceDir.resolve(Paths.get("expectedGenCode", fileName))), fileName);
+            }
             Assert.assertEquals(exitCaptor.getExitCode(), 0, "Successful execution should exit with code 0");
         } catch (BLauncherException | IOException e) {
             Assert.fail(e.getMessage());

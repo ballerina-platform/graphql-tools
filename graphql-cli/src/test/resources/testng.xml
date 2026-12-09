@@ -32,6 +32,7 @@
             <class name="io.ballerina.graphql.validator.SDLValidatorTest"/>
             <class name="io.ballerina.graphql.validator.QueryValidatorTest"/>
             <class name="io.ballerina.graphql.generator.ClientCodeGeneratorTest"/>
+            <class name="io.ballerina.graphql.generator.ClientCompilationTest"/>
             <class name="io.ballerina.graphql.cmd.generator.OperationModeTest"/>
             <class name="io.ballerina.graphql.cmd.generator.GeneratorFactoryTest"/>
             <class name="io.ballerina.graphql.cmd.generator.PackageOutputTest"/>
