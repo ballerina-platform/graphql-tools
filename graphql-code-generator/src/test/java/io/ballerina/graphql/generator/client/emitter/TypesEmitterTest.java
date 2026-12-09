@@ -46,6 +46,15 @@ public class TypesEmitterTest {
                     type Query {
                         country(code: ID!): Country
                         countries(filter: CountryFilter): [Country!]!
+                        search(input: SearchInput!): [Country!]!
+                    }
+
+                    input SearchInput {
+                        "The text to search for"
+                        text: String!
+                        status: Status
+                        name: String = "Sri Lanka"
+                        limit: Int! = 10
                     }
 
                     type Country {
@@ -110,8 +119,8 @@ public class TypesEmitterTest {
         Assert.assertEquals(afterConnectionConfig(types), """
 
                 public type CountryFilter record {|
-                    Status? status;
-                    string? name = "Sri Lanka";
+                    Status? status?;
+                    string? name?;
                 |};
 
                 # The status of a country.
@@ -136,6 +145,21 @@ public class TypesEmitterTest {
                     |} data;
                 |};
                 """);
+    }
+
+    @Test(description = "Test that input fields that can be left out are optional and have no default value")
+    public void testEmitOptionalInputFields() throws ClientGenerationException, FormatterException {
+        String types = emit("query search($input: SearchInput!) { search(input: $input) { name } }");
+
+        Assert.assertTrue(types.contains("""
+                public type SearchInput record {|
+                    # The text to search for
+                    string text;
+                    Status? status?;
+                    string? name?;
+                    int 'limit?;
+                |};
+                """), types);
     }
 
     @Test(description = "Test writing one response type for each operation")

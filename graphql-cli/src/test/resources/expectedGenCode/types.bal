@@ -86,17 +86,17 @@ public const CHUNKING_ALWAYS = "ALWAYS";
 public const CHUNKING_NEVER = "NEVER";
 
 public type CountryFilterInput record {|
-    StringQueryOperatorInput? code;
-    StringQueryOperatorInput? continent;
-    StringQueryOperatorInput? currency;
+    StringQueryOperatorInput? code?;
+    StringQueryOperatorInput? continent?;
+    StringQueryOperatorInput? currency?;
 |};
 
 public type StringQueryOperatorInput record {|
-    string? eq;
-    string[]? 'in;
-    string? ne;
-    string[]? nin;
-    string? regex;
+    string? eq?;
+    string[]? 'in?;
+    string? ne?;
+    string[]? nin?;
+    string? regex?;
 |};
 
 public type CountryResponse record {|
