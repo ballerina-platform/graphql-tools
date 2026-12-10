@@ -85,8 +85,11 @@ public final class ClientModelMapper {
     // renamed and keeps its GraphQL value, e.g. error_ = "error"
     private static final Set<String> BUILT_IN_TYPE_NAMES = Set.of("error", "json", "anydata");
     private static final String RENAMED_ENUM_VALUE_SUFFIX = "_";
+    private static final String INIT_FUNCTION = "init";
     private static final String ERROR_UNNAMED_OPERATION =
             "Every operation needs a name, as the name is used for its client function.";
+    private static final String ERROR_INIT_OPERATION = "Operation \"init\" can't be a client function, as the client "
+            + "already has an init function. Rename the operation.";
     private static final String ERROR_DUPLICATE_OPERATION = "Operation \"%s\" is defined more than once.";
     private static final String ERROR_SUBSCRIPTION = "Subscription \"%s\" is not supported yet.";
     private static final String ERROR_NO_ROOT_TYPE = "Operation \"%s\" is a %s, but the schema has no %s type.";
@@ -141,6 +144,9 @@ public final class ClientModelMapper {
         String name = operation.getName();
         if (name == null) {
             throw new ClientGenerationException(ERROR_UNNAMED_OPERATION);
+        }
+        if (name.equals(INIT_FUNCTION)) {
+            throw new ClientGenerationException(ERROR_INIT_OPERATION);
         }
         OperationModel.Kind kind = switch (operation.getOperation()) {
             case QUERY -> OperationModel.Kind.QUERY;

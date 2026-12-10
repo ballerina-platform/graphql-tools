@@ -309,6 +309,8 @@ public class ClientModelMapperTest {
     public Object[][] unsupportedDocuments() {
         return new Object[][]{
                 {"{ type }", "Every operation needs a name, as the name is used for its client function."},
+                {"query init { type }", "Operation \"init\" can't be a client function, as the client already has "
+                        + "an init function. Rename the operation."},
                 {"query type { type } query type { type }", "Operation \"type\" is defined more than once."},
                 {"subscription countryAdded { countryAdded { name } }",
                         "Subscription \"countryAdded\" is not supported yet."},
