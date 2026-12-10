@@ -45,6 +45,7 @@ public class ClientModelMapperTest {
     private static final boolean NULLABLE = true;
     private static final boolean NON_NULL = false;
     private static final boolean ID = true;
+    private static final boolean OPTIONAL = true;
     private static final String CLIENT_NAME = "GraphqlClient";
     private static final String URL = "http://localhost:9090/graphql";
 
@@ -272,6 +273,39 @@ public class ClientModelMapperTest {
         Assert.assertEquals(client.inputTypes().stream().map(InputTypeModel::name).toList(),
                 List.of("CountryFilter", "ContinentFilter"));
         Assert.assertEquals(client.enums().stream().map(EnumModel::name).toList(), List.of("Status"));
+    }
+
+    @Test(description = "Test that fields under @include or @skip are optional")
+    public void testConditionalFields() throws ClientGenerationException {
+        OperationModel operation = operation("""
+                query country($code: ID!, $full: Boolean!) {
+                    country(code: $code) {
+                        id
+                        name @include(if: $full)
+                        capital @skip(if: $full)
+                        ...ContinentFields @include(if: $full)
+                        ... @skip(if: $full) {
+                            status
+                        }
+                        id @include(if: $full)
+                    }
+                }
+
+                fragment ContinentFields on Country {
+                    continent {
+                        name
+                    }
+                }
+                """);
+        Assert.assertEquals(operation.responseType().fields().get(0).selection().fields(), List.of(
+                new ResponseFieldModel("id", TypeModel.named("string", NON_NULL, ID), null),
+                new ResponseFieldModel("name", TypeModel.named("string", NON_NULL), null, OPTIONAL),
+                new ResponseFieldModel("capital", TypeModel.named("string", NULLABLE), null, OPTIONAL),
+                new ResponseFieldModel("continent", TypeModel.named("Continent", NON_NULL),
+                        new ResponseTypeModel(null, List.of(
+                                new ResponseFieldModel("name", TypeModel.named("string", NON_NULL), null))),
+                        OPTIONAL),
+                new ResponseFieldModel("status", TypeModel.named("Status", NULLABLE), null, OPTIONAL)));
     }
 
     @Test(description = "Test that the operations of every document are mapped in order")

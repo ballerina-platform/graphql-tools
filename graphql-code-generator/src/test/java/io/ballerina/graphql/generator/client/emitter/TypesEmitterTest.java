@@ -162,6 +162,39 @@ public class TypesEmitterTest {
                 """), types);
     }
 
+    @Test(description = "Test that response fields under @include or @skip are optional")
+    public void testEmitConditionalResponseFields() throws ClientGenerationException, FormatterException {
+        String types = emit("""
+                query country($full: Boolean!) {
+                    country(code: "LK") {
+                        code
+                        name @include(if: $full)
+                        status @skip(if: $full)
+                    }
+                }
+                """);
+
+        Assert.assertEquals(afterConnectionConfig(types), """
+
+                # The status of a country.
+                public enum Status {
+                    ACTIVE,
+                    INACTIVE
+                }
+
+                public type CountryResponse record {|
+                    *graphql:GenericResponseWithErrors;
+                    record {|
+                        record {|
+                            string code;
+                            string name?;
+                            Status? status?;
+                        |}? country;
+                    |} data;
+                |};
+                """);
+    }
+
     @Test(description = "Test writing one response type for each operation")
     public void testEmitResponseTypePerOperation() throws ClientGenerationException, FormatterException {
         String types = emit("""

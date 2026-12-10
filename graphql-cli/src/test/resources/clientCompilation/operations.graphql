@@ -1,7 +1,7 @@
-query getTask($id: ID!) {
+query getTask($id: ID!, $withOwner: Boolean!) {
     task(id: $id) {
-        ...taskFields
-        owner {
+        ...taskFields @skip(if: $withOwner)
+        owner @include(if: $withOwner) {
             name
             state
             score

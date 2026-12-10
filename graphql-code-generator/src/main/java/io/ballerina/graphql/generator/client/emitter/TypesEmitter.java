@@ -107,8 +107,8 @@ public final class TypesEmitter {
     }
 
     private static String field(ResponseFieldModel field) {
-        return String.format(FIELD_FORMAT, TypeEmitter.emit(fieldType(field.type(), field.selection())),
-                field.name());
+        return String.format(field.optional() ? OPTIONAL_FIELD_FORMAT : FIELD_FORMAT,
+                TypeEmitter.emit(fieldType(field.type(), field.selection())), field.name());
     }
 
     private static TypeModel fieldType(TypeModel type, ResponseTypeModel selection) {

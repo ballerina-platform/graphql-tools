@@ -19,6 +19,7 @@
 package io.ballerina.graphql.generator.client.mapper;
 
 import graphql.language.AstPrinter;
+import graphql.language.DirectivesContainer;
 import graphql.language.Document;
 import graphql.language.Field;
 import graphql.language.FragmentDefinition;
@@ -79,6 +80,8 @@ public final class ClientModelMapper {
     private static final String DOCUMENT_SEPARATOR = System.lineSeparator();
     private static final ResponseTypeModel NO_SELECTION = null;
     private static final String NO_NAME = null;
+    private static final boolean ALWAYS_SELECTED = false;
+    private static final Set<String> CONDITIONAL_DIRECTIVES = Set.of("include", "skip");
     private static final String INIT_FUNCTION = "init";
     private static final String ERROR_UNNAMED_OPERATION =
             "Every operation needs a name, as the name is used for its client function.";
@@ -173,10 +176,20 @@ public final class ClientModelMapper {
                                             Map<String, FragmentDefinition> fragments,
                                             Map<String, GraphQLNamedType> usedTypes)
             throws ClientGenerationException {
+        return fields(selectionSet, parent, fragments, usedTypes, ALWAYS_SELECTED);
+    }
+
+    // A field under @include or @skip may be left out of the response, so it is optional, and so are the fields of
+    // a fragment under them
+    private List<ResponseFieldModel> fields(SelectionSet selectionSet, GraphQLFieldsContainer parent,
+                                            Map<String, FragmentDefinition> fragments,
+                                            Map<String, GraphQLNamedType> usedTypes, boolean conditional)
+            throws ClientGenerationException {
         Map<String, ResponseFieldModel> fields = new LinkedHashMap<>();
         for (Selection<?> selection : selectionSet.getSelections()) {
+            boolean optional = conditional || isConditional(selection);
             if (selection instanceof Field field) {
-                ResponseFieldModel model = field(field, parent, fragments, usedTypes);
+                ResponseFieldModel model = field(field, parent, fragments, usedTypes, optional);
                 fields.merge(model.name(), model, ClientModelMapper::mergeFields);
             } else if (selection instanceof FragmentSpread spread) {
                 FragmentDefinition fragment = fragments.get(spread.getName());
@@ -184,21 +197,27 @@ public final class ClientModelMapper {
                     throw new ClientGenerationException(String.format(ERROR_UNKNOWN_FRAGMENT, spread.getName()));
                 }
                 checkTypeCondition(fragment.getTypeCondition(), parent);
-                addAll(fields, fields(fragment.getSelectionSet(), parent, fragments, usedTypes));
+                addAll(fields, fields(fragment.getSelectionSet(), parent, fragments, usedTypes, optional));
             } else if (selection instanceof InlineFragment inlineFragment) {
                 checkTypeCondition(inlineFragment.getTypeCondition(), parent);
-                addAll(fields, fields(inlineFragment.getSelectionSet(), parent, fragments, usedTypes));
+                addAll(fields, fields(inlineFragment.getSelectionSet(), parent, fragments, usedTypes, optional));
             }
         }
         return List.copyOf(fields.values());
     }
 
+    private static boolean isConditional(Selection<?> selection) {
+        return selection instanceof DirectivesContainer<?> container && container.getDirectives().stream()
+                .anyMatch(directive -> CONDITIONAL_DIRECTIVES.contains(directive.getName()));
+    }
+
     private ResponseFieldModel field(Field field, GraphQLFieldsContainer parent,
                                      Map<String, FragmentDefinition> fragments,
-                                     Map<String, GraphQLNamedType> usedTypes) throws ClientGenerationException {
+                                     Map<String, GraphQLNamedType> usedTypes, boolean optional)
+            throws ClientGenerationException {
         String responseName = TypeMapper.escapeName(field.getAlias() != null ? field.getAlias() : field.getName());
         if (TYPENAME_FIELD.equals(field.getName())) {
-            return new ResponseFieldModel(responseName, TYPENAME_TYPE, NO_SELECTION);
+            return new ResponseFieldModel(responseName, TYPENAME_TYPE, NO_SELECTION, optional);
         }
         GraphQLFieldDefinition definition = parent.getFieldDefinition(field.getName());
         if (definition == null) {
@@ -208,7 +227,7 @@ public final class ClientModelMapper {
         addUsedTypes(definition.getType(), usedTypes);
         TypeModel type = clientType(definition.getType());
         if (field.getSelectionSet() == null) {
-            return new ResponseFieldModel(responseName, type, NO_SELECTION);
+            return new ResponseFieldModel(responseName, type, NO_SELECTION, optional);
         }
         GraphQLNamedType fieldType = GraphQLTypeUtil.unwrapAll(definition.getType());
         if (!(fieldType instanceof GraphQLFieldsContainer container)) {
@@ -216,7 +235,7 @@ public final class ClientModelMapper {
                     parent.getName()));
         }
         return new ResponseFieldModel(responseName, type, new ResponseTypeModel(NO_NAME,
-                fields(field.getSelectionSet(), container, fragments, usedTypes)));
+                fields(field.getSelectionSet(), container, fragments, usedTypes)), optional);
     }
 
     private void checkTypeCondition(TypeName typeCondition, GraphQLFieldsContainer parent)
@@ -236,15 +255,17 @@ public final class ClientModelMapper {
         more.forEach(field -> fields.merge(field.name(), field, ClientModelMapper::mergeFields));
     }
 
+    // A field selected more than once is only optional if every selection of it is
     private static ResponseFieldModel mergeFields(ResponseFieldModel first, ResponseFieldModel second) {
+        boolean optional = first.optional() && second.optional();
         if (first.selection() == null || second.selection() == null) {
-            return first;
+            return new ResponseFieldModel(first.name(), first.type(), first.selection(), optional);
         }
         Map<String, ResponseFieldModel> fields = new LinkedHashMap<>();
         addAll(fields, first.selection().fields());
         addAll(fields, second.selection().fields());
         return new ResponseFieldModel(first.name(), first.type(),
-                new ResponseTypeModel(NO_NAME, List.copyOf(fields.values())));
+                new ResponseTypeModel(NO_NAME, List.copyOf(fields.values())), optional);
     }
 
     private GraphQLType schemaType(Type<?> type) throws ClientGenerationException {

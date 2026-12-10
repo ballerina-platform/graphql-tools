@@ -26,6 +26,13 @@ import io.ballerina.graphql.generator.common.model.TypeModel;
  * @param name      the field name
  * @param type      the field type
  * @param selection the fields selected inside this field; null if the field is a scalar or an enum
+ * @param optional  whether the field may be left out of the response, e.g. because of {@code @include}
  */
-public record ResponseFieldModel(String name, TypeModel type, ResponseTypeModel selection) {
+public record ResponseFieldModel(String name, TypeModel type, ResponseTypeModel selection, boolean optional) {
+
+    private static final boolean REQUIRED = false;
+
+    public ResponseFieldModel(String name, TypeModel type, ResponseTypeModel selection) {
+        this(name, type, selection, REQUIRED);
+    }
 }
