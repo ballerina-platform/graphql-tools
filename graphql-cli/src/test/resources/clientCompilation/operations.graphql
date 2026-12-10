@@ -1,0 +1,33 @@
+query getTask($id: ID!, $withOwner: Boolean!) {
+    task(id: $id) {
+        ...taskFields @skip(if: $withOwner)
+        owner @include(if: $withOwner) {
+            name
+            state
+            score
+            verified
+        }
+    }
+}
+
+query listTasks($filter: TaskFilter, $limit: Int) {
+    tasks(filter: $filter, limit: $limit) {
+        taskId: id
+        title
+        status
+        type
+    }
+}
+
+mutation addTask($input: TaskInput!) {
+    addTask(input: $input) {
+        ...taskFields
+    }
+}
+
+fragment taskFields on Task {
+    id
+    title
+    status
+    tags
+}

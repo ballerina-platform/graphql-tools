@@ -18,141 +18,114 @@
 
 package io.ballerina.graphql.generator.client.generator;
 
-import graphql.schema.GraphQLSchema;
+import graphql.language.Document;
+import graphql.parser.Parser;
 import io.ballerina.graphql.generator.CodeGenerator;
 import io.ballerina.graphql.generator.GraphqlProject;
 import io.ballerina.graphql.generator.client.GraphqlClientProject;
+import io.ballerina.graphql.generator.client.emitter.ClientEmitter;
+import io.ballerina.graphql.generator.client.emitter.ConfigEmitter;
+import io.ballerina.graphql.generator.client.emitter.TypesEmitter;
 import io.ballerina.graphql.generator.client.exception.ClientCodeGenerationException;
 import io.ballerina.graphql.generator.client.exception.ClientGenerationException;
-import io.ballerina.graphql.generator.client.exception.ClientTypesGenerationException;
-import io.ballerina.graphql.generator.client.exception.ConfigTypesGenerationException;
-import io.ballerina.graphql.generator.client.exception.UtilsGenerationException;
-import io.ballerina.graphql.generator.client.generator.ballerina.AuthConfigGenerator;
-import io.ballerina.graphql.generator.client.generator.ballerina.ClientGenerator;
-import io.ballerina.graphql.generator.client.generator.ballerina.ClientTypesGenerator;
-import io.ballerina.graphql.generator.client.generator.ballerina.ConfigTypesGenerator;
-import io.ballerina.graphql.generator.client.generator.ballerina.UtilsGenerator;
-import io.ballerina.graphql.generator.client.generator.model.AuthConfig;
+import io.ballerina.graphql.generator.client.mapper.ClientModelMapper;
+import io.ballerina.graphql.generator.client.model.ClientModel;
+import io.ballerina.graphql.generator.client.pojo.Default;
 import io.ballerina.graphql.generator.client.pojo.Extension;
 import io.ballerina.graphql.generator.utils.GeneratedFile;
-import io.ballerina.graphql.generator.utils.GeneratorContext;
+import org.ballerinalang.formatter.core.Formatter;
+import org.ballerinalang.formatter.core.FormatterException;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
- * Generates Ballerina client code.
+ * Generates a Ballerina client from a GraphQL schema and the query documents run against it: the
+ * {@code client.bal}, {@code types.bal} and {@code config.bal} files.
  */
 public class ClientCodeGenerator extends CodeGenerator {
-    private static final String CLIENT_FILE_NAME = "client.bal";
-    private static final String CONFIG_TYPES_FILE_NAME = "config_types.bal";
-    private static final String TYPES_FILE_NAME = "types.bal";
-    private static final String UTILS_FILE_NAME = "utils.bal";
+
+    public static final String CLIENT_FILE_NAME = "client.bal";
+    public static final String TYPES_FILE_NAME = "types.bal";
+    public static final String CONFIG_FILE_NAME = "config.bal";
+    private static final String CLIENT_NAME = "GraphqlClient";
+    private static final String NO_URL = null;
+    private static final String ERROR_READ_DOCUMENT = "Could not read the document \"%s\": %s";
+    private static final String ERROR_FORMAT = "Could not format the generated %s file: %s";
+    private static final String ERROR_WRITE = "Could not write the generated files: %s";
 
     @Override
     public void generate(GraphqlProject project) throws ClientCodeGenerationException {
-        String outputPath = project.getOutputPath();
         try {
-            List<GeneratedFile> genSources = generateBalSources(project, GeneratorContext.CLI);
-            writeGeneratedSources(genSources, Path.of(outputPath));
+            writeGeneratedSources(generateBalSources((GraphqlClientProject) project),
+                    Path.of(project.getOutputPath()));
         } catch (IOException e) {
-            throw new ClientCodeGenerationException(e.getMessage(), project.getName());
-        } catch (NullPointerException e) {
-            throw new ClientCodeGenerationException("The provided schema includes operations that are not supported " +
-                    "by the client generation.", project.getName());
+            throw new ClientGenerationException(String.format(ERROR_WRITE, e.getMessage()), e);
         }
     }
 
-    public List<GeneratedFile> generateBalSources(GraphqlProject project, GeneratorContext generatorContext)
-            throws ClientGenerationException, UtilsGenerationException, ClientTypesGenerationException,
-            ConfigTypesGenerationException {
-        String projectName = project.getName();
-        Extension extensions = ((GraphqlClientProject) project).getExtensions();
-        List<String> documents = ((GraphqlClientProject) project).getDocuments();
-        GraphQLSchema schema = project.getGraphQLSchema();
-
-        AuthConfig authConfig = new AuthConfig();
-        AuthConfigGenerator.getInstance().populateAuthConfigTypes(extensions, authConfig);
-        AuthConfigGenerator.getInstance().populateApiHeaders(extensions, authConfig);
-
-        List<GeneratedFile> sourceFiles = new ArrayList<>();
-        generateClients(projectName, documents, schema, authConfig, sourceFiles, generatorContext);
-        generateUtils(projectName, authConfig, sourceFiles);
-        generateClientTypes(projectName, documents, schema, sourceFiles);
-        generateConfigTypes(projectName, authConfig, sourceFiles);
-
-        return sourceFiles;
+    /**
+     * Generates the client files, taking the endpoint URL from the {@code extensions} of a
+     * {@code graphql.config.yaml} project.
+     *
+     * @param project the client project
+     * @return the generated files
+     * @throws ClientGenerationException if the client cannot be generated
+     */
+    public List<GeneratedFile> generateBalSources(GraphqlClientProject project) throws ClientGenerationException {
+        Default endpoint = defaultEndpoint(project.getExtensions());
+        return generateBalSources(project, endpoint == null ? NO_URL : endpoint.getUrl());
     }
 
     /**
-     * Generates the Ballerina clients source codes for a given GraphQL project.
+     * Generates the client files.
      *
-     * @param projectName      the name of the GraphQL project
-     * @param documents        the list of documents of a given GraphQL project
-     * @param schema           the object instance of the GraphQL schema (SDL)
-     * @param authConfig       the object instance representing authentication config information
-     * @param sourceFiles      the generated files
-     * @param generatorContext the context which triggered the source generation
-     * @throws ClientGenerationException when a client code generation error occurs
-     * @throws IOException               If an I/O error occurs
+     * @param project     the client project
+     * @param endpointUrl the default URL of the GraphQL service, or null if it must be set in {@code Config.toml}
+     * @return the generated files
+     * @throws ClientGenerationException if the client cannot be generated
      */
-    private void generateClients(String projectName, List<String> documents, GraphQLSchema schema,
-                                 AuthConfig authConfig, List<GeneratedFile> sourceFiles,
-                                 GeneratorContext generatorContext) throws ClientGenerationException {
-        String clientSrc = ClientGenerator.getInstance().generateSrc(documents, schema, authConfig, generatorContext);
-        sourceFiles.add(
-                new GeneratedFile(GeneratedFile.GenFileType.GEN_SRC, projectName,
-                        CLIENT_FILE_NAME, clientSrc));
+    public List<GeneratedFile> generateBalSources(GraphqlClientProject project, String endpointUrl)
+            throws ClientGenerationException {
+        ClientModel model = new ClientModelMapper(project.getGraphQLSchema())
+                .map(CLIENT_NAME, documents(project.getDocuments()), endpointUrl);
+        return List.of(
+                source(project, GeneratedFile.GenFileType.GEN_SRC, CLIENT_FILE_NAME, model, ClientEmitter::emit),
+                source(project, GeneratedFile.GenFileType.MODEL_SRC, TYPES_FILE_NAME, model, TypesEmitter::emit),
+                source(project, GeneratedFile.GenFileType.CONFIG_SRC, CONFIG_FILE_NAME, model, ConfigEmitter::emit));
     }
 
-    /**
-     * Generates the Ballerina Client types source codes for a given GraphQL project.
-     *
-     * @param projectName the name of the GraphQL project
-     * @param documents   the list of documents of a given GraphQL project
-     * @param schema      the GraphQL schema (SDL) of a given GraphQL project
-     * @param sourceFiles the generated files
-     * @throws ClientTypesGenerationException when a types code generation error occurs
-     */
-    private void generateClientTypes(String projectName, List<String> documents, GraphQLSchema schema,
-                                     List<GeneratedFile> sourceFiles) throws ClientTypesGenerationException {
-        String typesFileContent = "";
-        typesFileContent = ClientTypesGenerator.getInstance().generateSrc(schema, documents);
-        sourceFiles.add(
-                new GeneratedFile(GeneratedFile.GenFileType.MODEL_SRC, projectName,
-                        TYPES_FILE_NAME, typesFileContent));
+    private static Default defaultEndpoint(Extension extensions) {
+        if (extensions == null || extensions.getEndpoints() == null) {
+            return null;
+        }
+        return extensions.getEndpoints().getDefaultName();
     }
 
-    /**
-     * Generates the Ballerina utils source codes for a given GraphQL project.
-     *
-     * @param projectName the name of the GraphQL project
-     * @param authConfig  the object instance representing authentication config information
-     * @param sourceFiles the generated files
-     * @throws UtilsGenerationException when an utils code generation error occurs
-     */
-    public void generateUtils(String projectName, AuthConfig authConfig, List<GeneratedFile> sourceFiles)
-            throws UtilsGenerationException {
-        String utilSrc = UtilsGenerator.getInstance().generateSrc(authConfig);
-        sourceFiles.add(
-                new GeneratedFile(GeneratedFile.GenFileType.UTIL_SRC, projectName,
-                        UTILS_FILE_NAME, utilSrc));
+    private static List<Document> documents(List<String> paths) throws ClientGenerationException {
+        Parser parser = new Parser();
+        List<Document> documents = new ArrayList<>();
+        for (String path : paths) {
+            try {
+                documents.add(parser.parseDocument(Files.readString(Path.of(path))));
+            } catch (IOException e) {
+                throw new ClientGenerationException(String.format(ERROR_READ_DOCUMENT, path, e.getMessage()), e);
+            }
+        }
+        return documents;
     }
 
-    /**
-     * Generates the Ballerina config types source codes for a given GraphQL project.
-     *
-     * @param projectName the name of the GraphQL project
-     * @param authConfig  the object instance representing authentication config information
-     * @param sourceFiles the generated files
-     * @throws ConfigTypesGenerationException when a config types code generation error occurs
-     */
-    private void generateConfigTypes(String projectName, AuthConfig authConfig, List<GeneratedFile> sourceFiles)
-            throws ConfigTypesGenerationException {
-        String configTypesSrc = ConfigTypesGenerator.getInstance().generateSrc(authConfig);
-        sourceFiles.add(new GeneratedFile(GeneratedFile.GenFileType.CONFIG_SRC, projectName,
-                CONFIG_TYPES_FILE_NAME, configTypesSrc));
+    private static GeneratedFile source(GraphqlClientProject project, GeneratedFile.GenFileType type,
+                                        String fileName, ClientModel model, Function<ClientModel, String> emitter)
+            throws ClientGenerationException {
+        try {
+            return new GeneratedFile(type, project.getName(), fileName, Formatter.format(emitter.apply(model)));
+        } catch (FormatterException e) {
+            throw new ClientGenerationException(String.format(ERROR_FORMAT, fileName, e.getMessage()), e);
+        }
     }
 }

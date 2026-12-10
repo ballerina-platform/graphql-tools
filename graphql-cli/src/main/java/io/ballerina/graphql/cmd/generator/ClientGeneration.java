@@ -31,12 +31,12 @@ import io.ballerina.graphql.exception.SDLValidationException;
 import io.ballerina.graphql.exception.ValidationException;
 import io.ballerina.graphql.generator.client.GraphqlClientProject;
 import io.ballerina.graphql.generator.client.exception.ClientCodeGenerationException;
-import io.ballerina.graphql.generator.client.exception.IntospectionException;
+import io.ballerina.graphql.generator.client.exception.ClientGenerationException;
 import io.ballerina.graphql.generator.client.generator.ClientCodeGenerator;
 import io.ballerina.graphql.generator.client.pojo.Extension;
+import io.ballerina.graphql.generator.introspection.IntrospectionException;
 import io.ballerina.graphql.generator.utils.CodeGeneratorUtils;
 import io.ballerina.graphql.generator.utils.GeneratedFile;
-import io.ballerina.graphql.generator.utils.GeneratorContext;
 import io.ballerina.graphql.validator.ConfigValidator;
 import io.ballerina.graphql.validator.QueryValidator;
 import org.yaml.snakeyaml.Yaml;
@@ -66,6 +66,10 @@ public class ClientGeneration implements Generator {
 
     private static final String ERROR_MISSING_DOCUMENTS =
             "The balGraphQL.toml file is missing the \"documents\" field, which is required for client generation.";
+    private static final String NO_URL = null;
+    private static final String SUCCESS_MESSAGE =
+            "The client generation process is complete. The following files were written.";
+    private static final String CREATED_FILE_FORMAT = "-- %s";
 
     private final GenerationContext context;
     private final BalGraphqlConfig balGraphqlConfig;
@@ -141,7 +145,7 @@ public class ClientGeneration implements Generator {
                 this.outputPath.toString());
         try {
             project.setGraphQLSchema(Utils.resolveGraphQLSchema(schemaConfig));
-        } catch (IntospectionException e) {
+        } catch (IntrospectionException e) {
             throw new GenerationException(new ValidationException(e.getMessage(), project.getName()));
         } catch (SchemaProblem e) {
             throw new GenerationException(new SDLValidationException("GraphQL SDL validation failed.",
@@ -154,17 +158,20 @@ public class ClientGeneration implements Generator {
     public void generate() throws GenerationException {
         for (GraphqlClientProject project : this.projects) {
             try {
-                List<GeneratedFile> sources =
-                        this.clientCodeGenerator.generateBalSources(project, GeneratorContext.CLI);
+                List<GeneratedFile> sources = this.balGraphqlConfig == null
+                        ? this.clientCodeGenerator.generateBalSources(project)
+                        : this.clientCodeGenerator.generateBalSources(project, endpointUrl());
                 this.generatedSources.put(project, LicenseHeader.addTo(sources, this.licenseHeader));
-            } catch (ClientCodeGenerationException e) {
+            } catch (ClientGenerationException e) {
                 throw new GenerationException(e);
-            } catch (NullPointerException e) {
-                throw new GenerationException(new ClientCodeGenerationException(
-                        "The provided schema includes operations that are not "
-                                + "supported by the client generation.", project.getName()));
             }
         }
+    }
+
+    // An introspected endpoint is the GraphQL service itself, so it is the default service URL.
+    private String endpointUrl() {
+        SchemaConfig schemaConfig = this.balGraphqlConfig.schema();
+        return schemaConfig.source() == SchemaSource.INTROSPECTION ? schemaConfig.endpoint() : NO_URL;
     }
 
     @Override
@@ -189,6 +196,9 @@ public class ClientGeneration implements Generator {
                 throw new GenerationException(new ClientCodeGenerationException(e.getMessage(), project.getName()));
             }
         }
+        context.getOutStream().println(SUCCESS_MESSAGE);
+        outputFiles().forEach(filePath -> context.getOutStream().println(String.format(CREATED_FILE_FORMAT,
+                OutputFileGuard.displayPath(filePath))));
     }
 
     private Config readConfig(String filePath) throws FileNotFoundException, ParseException {

@@ -118,6 +118,14 @@ public class TypeMapperTest {
         Assert.assertTrue(error.getMessage().contains("DateTime"), error.getMessage());
     }
 
+    @Test(description = "Test mapping a custom scalar to the given type")
+    public void testMapCustomScalarToGivenType() {
+        Assert.assertEquals(TypeMapper.map(fieldType("created"), "string", "anydata"),
+                TypeModel.named("anydata", NULLABLE));
+        Assert.assertEquals(TypeMapper.map(fieldType("count"), "string", "anydata"),
+                TypeModel.named("int", NON_NULL));
+    }
+
     private static GraphQLType fieldType(String fieldName) {
         return QUERY.getFieldDefinition(fieldName).getType();
     }

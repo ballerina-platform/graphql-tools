@@ -33,11 +33,11 @@ import io.ballerina.graphql.exception.SDLValidationException;
 import io.ballerina.graphql.exception.ValidationException;
 import io.ballerina.graphql.generator.GraphqlProject;
 import io.ballerina.graphql.generator.client.GraphqlClientProject;
-import io.ballerina.graphql.generator.client.Introspector;
-import io.ballerina.graphql.generator.client.exception.IntospectionException;
 import io.ballerina.graphql.generator.client.pojo.Default;
 import io.ballerina.graphql.generator.client.pojo.Endpoints;
 import io.ballerina.graphql.generator.client.pojo.Extension;
+import io.ballerina.graphql.generator.introspection.IntrospectionException;
+import io.ballerina.graphql.generator.introspection.Introspector;
 import io.ballerina.graphql.generator.utils.GenerationType;
 import io.ballerina.tools.diagnostics.DiagnosticInfo;
 import io.ballerina.tools.diagnostics.DiagnosticSeverity;
@@ -97,12 +97,12 @@ public class Utils {
      * @param schema                                the schema value of the Graphql config file
      * @param extensions                            the extensions value of the Graphql config file
      * @return                                      the `GraphQLSchema` instance
-     * @throws IntospectionException                If an error occurs during introspection of the GraphQL API
+     * @throws IntrospectionException                If an error occurs during introspection of the GraphQL API
      * @throws SchemaProblem                        If a GraphQL schema related error occurs
      * @throws IOException                          If an I/O error occurs
      */
     public static GraphQLSchema getGraphQLSchemaDocument(String schema, Extension extensions)
-            throws IntospectionException, SchemaProblem, IOException {
+            throws IntrospectionException, SchemaProblem, IOException {
         Document introspectSchema = null;
         if (schema.startsWith(URL_RECOGNIZER)) {
             Map<String, Object> introspectionResult =
@@ -160,11 +160,11 @@ public class Utils {
      *
      * @param schemaConfig                           the schema section of the balGraphQL.toml configuration file
      * @return                                       the resolved {@code GraphQLSchema} instance
-     * @throws IntospectionException                 If an error occurs while fetching or introspecting the schema
+     * @throws IntrospectionException                 If an error occurs while fetching or introspecting the schema
      * @throws SchemaProblem                         If the fetched content is not a valid GraphQL SDL document
      */
     public static GraphQLSchema resolveGraphQLSchema(SchemaConfig schemaConfig)
-            throws IntospectionException, SchemaProblem {
+            throws IntrospectionException, SchemaProblem {
         if (schemaConfig.source() == SchemaSource.URL) {
             String sdlContent = fetchRemoteSchemaContent(schemaConfig.url(), schemaConfig.headers());
             return getGraphQLSchemaFromSdlContent(sdlContent);
@@ -173,7 +173,7 @@ public class Utils {
     }
 
     private static String fetchRemoteSchemaContent(String url, Map<String, String> headers)
-            throws IntospectionException {
+            throws IntrospectionException {
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder().uri(URI.create(url)).timeout(REQUEST_TIMEOUT).GET();
             if (headers != null) {
@@ -186,13 +186,13 @@ public class Utils {
                     .build()
                     .send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
-                throw new IntospectionException(String.format(
+                throw new IntrospectionException(String.format(
                         "Failed to fetch the GraphQL schema from \"%s\". Received HTTP status %d.",
                         url, response.statusCode()));
             }
             return response.body();
         } catch (InterruptedException | IOException e) {
-            throw new IntospectionException(String.format("Failed to fetch the GraphQL schema from \"%s\".%s",
+            throw new IntrospectionException(String.format("Failed to fetch the GraphQL schema from \"%s\".%s",
                     url, e.getMessage() != null ? "\n" + e.getMessage() : ""));
         }
     }
@@ -205,7 +205,7 @@ public class Utils {
     }
 
     private static GraphQLSchema getGraphQLSchemaFromIntrospection(String endpoint, Map<String, String> headers)
-            throws IntospectionException {
+            throws IntrospectionException {
         Map<String, Object> introspectionResult = Introspector.getInstance().getIntrospectionResult(endpoint,
                 headers);
         IntrospectionResultToSchema introspectionResultToSchema = new IntrospectionResultToSchema();
@@ -263,7 +263,7 @@ public class Utils {
         try {
             GraphQLSchema graphQLSchema = Utils.getGraphQLSchemaDocument(schema, extensions);
             project.setGraphQLSchema(graphQLSchema);
-        } catch (IntospectionException e) {
+        } catch (IntrospectionException e) {
             throw new ValidationException(e.getMessage(), project.getName());
         } catch (SchemaProblem e) {
             throw new SDLValidationException("GraphQL SDL validation failed.", e.getErrors(), project.getName());

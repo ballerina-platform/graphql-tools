@@ -27,7 +27,7 @@ import io.ballerina.graphql.cmd.config.SchemaSource;
 import io.ballerina.graphql.exception.GenerationException;
 import io.ballerina.graphql.exception.SDLValidationException;
 import io.ballerina.graphql.exception.ValidationException;
-import io.ballerina.graphql.generator.client.exception.IntospectionException;
+import io.ballerina.graphql.generator.introspection.IntrospectionException;
 import io.ballerina.graphql.generator.service.GraphqlServiceProject;
 import io.ballerina.graphql.generator.service.ServiceBaseName;
 import io.ballerina.graphql.generator.service.diagnostic.ServiceDiagnosticMessages;
@@ -146,7 +146,7 @@ public class ServiceGeneration implements Generator {
         this.project = new GraphqlServiceProject(ROOT_PROJECT_NAME, schemaLocation, this.outputPath.toString());
         try {
             this.project.setGraphQLSchema(Utils.resolveGraphQLSchema(schemaConfig));
-        } catch (IntospectionException e) {
+        } catch (IntrospectionException e) {
             throw new GenerationException(new ValidationException(e.getMessage(), this.project.getName()));
         } catch (SchemaProblem e) {
             throw new GenerationException(new SDLValidationException("GraphQL SDL validation failed.",

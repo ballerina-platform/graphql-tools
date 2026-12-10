@@ -18,21 +18,12 @@
 
 package io.ballerina.graphql.cmd.generator;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
-import graphql.ExecutionResult;
-import graphql.GraphQL;
-import graphql.introspection.IntrospectionQuery;
-import graphql.schema.GraphQLSchema;
-import graphql.schema.idl.RuntimeWiring;
-import graphql.schema.idl.SchemaGenerator;
-import graphql.schema.idl.SchemaParser;
 import io.ballerina.graphql.cmd.config.BalGraphqlConfig;
 import io.ballerina.graphql.cmd.config.BalGraphqlConfigReader;
+import io.ballerina.graphql.common.MockGraphqlServer;
 import io.ballerina.graphql.exception.GenerationException;
 import io.ballerina.graphql.exception.ParseException;
 import org.apache.commons.io.FileUtils;
-import org.json.JSONObject;
 import org.testng.Assert;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -40,14 +31,10 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import java.io.IOException;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static io.ballerina.graphql.common.TestUtils.createBallerinaPackage;
 
@@ -62,9 +49,7 @@ public class BalGraphqlConfigGenerationTest {
     private static final String INVALID_SDL = "type Query {\n  broken(: String\n}\n";
 
     private Path outputPath;
-    private HttpServer server;
-    private String baseUrl;
-    private final AtomicReference<String> receivedAuthorization = new AtomicReference<>();
+    private MockGraphqlServer server;
 
     /**
      * Starts a local HTTP server standing in for remote schema sources: a hosted SDL file for the "url" source
@@ -74,22 +59,12 @@ public class BalGraphqlConfigGenerationTest {
     @BeforeClass
     public void startServer() throws IOException {
         String sdl = Files.readString(CONFIG_DIR.resolve("schema.graphql"));
-        String introspectionResponse = createIntrospectionResponse(sdl);
-
-        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-        server.createContext("/schema.graphql", exchange -> {
-            receivedAuthorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
-            respond(exchange, sdl);
-        });
-        server.createContext("/bad.graphql", exchange -> respond(exchange, INVALID_SDL));
-        server.createContext("/graphql", exchange -> {
-            receivedAuthorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
-            respond(exchange, introspectionResponse);
-        });
-        server.createContext("/not-json", exchange -> respond(exchange, "<html>not graphql</html>"));
-        server.createContext("/data-null", exchange -> respond(exchange, "{\"data\":null}"));
-        server.start();
-        baseUrl = "http://localhost:" + server.getAddress().getPort();
+        server = new MockGraphqlServer()
+                .respond("/schema.graphql", 200, sdl)
+                .respond("/bad.graphql", 200, INVALID_SDL)
+                .respondWithIntrospection("/graphql", sdl)
+                .respond("/not-json", 200, "<html>not graphql</html>")
+                .respond("/data-null", 200, "{\"data\":null}");
     }
 
     @BeforeClass
@@ -99,7 +74,7 @@ public class BalGraphqlConfigGenerationTest {
 
     @AfterClass
     public void stopServer() {
-        server.stop(0);
+        server.close();
     }
 
     @AfterClass
@@ -153,10 +128,10 @@ public class BalGraphqlConfigGenerationTest {
 
     @Test(description = "Test that the configured headers are sent when fetching a schema from a url")
     public void testUrlSchemaSendsHeaders() throws IOException, ParseException, GenerationException {
-        receivedAuthorization.set(null);
+        server.clearLastRequest();
         String config = urlConfig("/schema.graphql") + "\n[schema.headers]\nAuthorization = \"Bearer abc123\"\n";
         serviceGeneration(writeConfig(config)).validate();
-        Assert.assertEquals(receivedAuthorization.get(), "Bearer abc123");
+        Assert.assertEquals(server.lastRequestHeader("Authorization"), "Bearer abc123");
     }
 
     @Test(description = "Test validating a service generator whose schema url responds with a non-200 status")
@@ -181,12 +156,35 @@ public class BalGraphqlConfigGenerationTest {
         clientGeneration(writeConfig(withDocuments(introspectionConfig("/graphql")))).validate();
     }
 
+    @Test(description = "Test that an introspected endpoint is the default service URL of the generated client, and "
+            + "that the schema headers do not add an auth config")
+    public void testClientFromIntrospectionUsesEndpoint() throws IOException, ParseException, GenerationException {
+        String config = withDocuments(introspectionConfig("/graphql"))
+                + "\n[schema.headers]\nAuthorization = \"Bearer abc123\"\n";
+        generateClient(writeConfig(config));
+
+        String configFile = Files.readString(outputPath.resolve("config.bal"));
+        Assert.assertTrue(configFile.contains("configurable string serviceUrl = \"" + server.url("/graphql") + "\";"),
+                configFile);
+        Assert.assertFalse(configFile.contains("token"), configFile);
+        String types = Files.readString(outputPath.resolve("types.bal"));
+        Assert.assertFalse(types.contains(" auth;"), types);
+    }
+
+    @Test(description = "Test that the service URL of a client generated from a schema url is set in Config.toml")
+    public void testClientFromUrlSchemaHasNoServiceUrl() throws IOException, ParseException, GenerationException {
+        generateClient(writeConfig(withDocuments(urlConfig("/schema.graphql"))));
+
+        String configFile = Files.readString(outputPath.resolve("config.bal"));
+        Assert.assertTrue(configFile.contains("configurable string serviceUrl = ?;"), configFile);
+    }
+
     @Test(description = "Test that the configured headers are sent when introspecting an endpoint")
     public void testIntrospectionSendsHeaders() throws IOException, ParseException, GenerationException {
-        receivedAuthorization.set(null);
+        server.clearLastRequest();
         String config = introspectionConfig("/graphql") + "\n[schema.headers]\nAuthorization = \"Bearer abc123\"\n";
         serviceGeneration(writeConfig(config)).validate();
-        Assert.assertEquals(receivedAuthorization.get(), "Bearer abc123");
+        Assert.assertEquals(server.lastRequestHeader("Authorization"), "Bearer abc123");
     }
 
     @Test(description = "Test validating a service generator whose introspection endpoint does not respond with JSON")
@@ -346,6 +344,13 @@ public class BalGraphqlConfigGenerationTest {
         generator.write();
     }
 
+    private void generateClient(Path configPath) throws IOException, ParseException, GenerationException {
+        Generator generator = clientGeneration(configPath);
+        generator.validate();
+        generator.generate();
+        generator.write();
+    }
+
     private ServiceGeneration serviceGeneration(Path configPath) throws IOException, ParseException {
         return new ServiceGeneration(createContext(configPath), readConfig(configPath));
     }
@@ -381,11 +386,11 @@ public class BalGraphqlConfigGenerationTest {
     }
 
     private String urlConfig(String path) {
-        return "[schema]\nsource = \"url\"\nurl = \"" + baseUrl + path + "\"\n";
+        return "[schema]\nsource = \"url\"\nurl = \"" + server.url(path) + "\"\n";
     }
 
     private String introspectionConfig(String path) {
-        return "[schema]\nsource = \"introspection\"\nendpoint = \"" + baseUrl + path + "\"\n";
+        return "[schema]\nsource = \"introspection\"\nendpoint = \"" + server.url(path) + "\"\n";
     }
 
     private static String withDocuments(String config) {
@@ -397,20 +402,5 @@ public class BalGraphqlConfigGenerationTest {
         Path configPath = Files.createTempDirectory("bal-graphql-config").resolve(BalGraphqlConfig.FILE_NAME);
         Files.writeString(configPath, content);
         return configPath;
-    }
-
-    private static String createIntrospectionResponse(String sdl) {
-        GraphQLSchema schema = new SchemaGenerator().makeExecutableSchema(new SchemaParser().parse(sdl),
-                RuntimeWiring.MOCKED_WIRING);
-        ExecutionResult result = GraphQL.newGraphQL(schema).build().execute(IntrospectionQuery.INTROSPECTION_QUERY);
-        return new JSONObject(result.toSpecification()).toString();
-    }
-
-    private static void respond(HttpExchange exchange, String body) throws IOException {
-        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-        exchange.sendResponseHeaders(200, bytes.length);
-        try (OutputStream out = exchange.getResponseBody()) {
-            out.write(bytes);
-        }
     }
 }

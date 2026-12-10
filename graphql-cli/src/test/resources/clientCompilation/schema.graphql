@@ -1,0 +1,51 @@
+type Query {
+    task(id: ID!): Task
+    tasks(filter: TaskFilter, limit: Int = 10): [Task!]!
+}
+
+type Mutation {
+    addTask(input: TaskInput!): Task!
+}
+
+type Task {
+    id: ID!
+    title: String!
+    status: Status!
+    owner: User
+    tags: [String!]
+    type: String
+}
+
+type User {
+    name: String!
+    state: UserState!
+    score: Float
+    verified: Boolean!
+}
+
+enum Status {
+    ACTIVE
+    DONE
+}
+
+enum UserState {
+    ACTIVE
+    BANNED
+}
+
+input TaskFilter {
+    status: Status
+    owner: OwnerFilter
+    titles: [String!]
+}
+
+input OwnerFilter {
+    name: String
+    state: UserState = ACTIVE
+}
+
+input TaskInput {
+    title: String!
+    status: Status = ACTIVE
+    tags: [String!]
+}

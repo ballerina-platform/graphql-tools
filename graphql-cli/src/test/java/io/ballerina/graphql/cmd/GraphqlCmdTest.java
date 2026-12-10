@@ -98,17 +98,19 @@ public class GraphqlCmdTest extends GraphqlTest {
         new CommandLine(graphqlCmd).parseArgs(args);
         try {
             graphqlCmd.execute();
-            Assert.assertTrue(Files.exists(this.tmpDir.resolve("client.bal")));
-            Assert.assertTrue(Files.exists(this.tmpDir.resolve("types.bal")));
-            String generatedClientContent = readContent(this.tmpDir.resolve("client.bal"));
-            String generatedTypesContent = readContent(this.tmpDir.resolve("types.bal"));
-
-            Path expectedClientFile = resourceDir.resolve(Paths.get("expectedGenCode", "client.bal"));
-            Path expectedTypesFile = resourceDir.resolve(Paths.get("expectedGenCode", "types.bal"));
-            String expectedClientContent = readContent(expectedClientFile);
-            String expectedTypesContent = readContent(expectedTypesFile);
-            Assert.assertEquals(generatedClientContent, expectedClientContent);
-            Assert.assertEquals(generatedTypesContent, expectedTypesContent);
+            String output = readOutput(true);
+            for (String fileName : List.of("client.bal", "types.bal", "config.bal")) {
+                Assert.assertEquals(readContentWithFormat(this.tmpDir.resolve(fileName)),
+                        readContentWithFormat(resourceDir.resolve(Paths.get("expectedGenCode", fileName))), fileName);
+            }
+            List<String> lines = output.lines().toList();
+            int messageLine = lines.indexOf(
+                    "The client generation process is complete. The following files were written.");
+            Assert.assertNotEquals(messageLine, -1, output);
+            Assert.assertTrue(lines.get(messageLine + 1).startsWith("-- ")
+                    && lines.get(messageLine + 1).endsWith("client.bal"), output);
+            Assert.assertTrue(lines.get(messageLine + 2).endsWith("types.bal"), output);
+            Assert.assertTrue(lines.get(messageLine + 3).endsWith("config.bal"), output);
             Assert.assertEquals(exitCaptor.getExitCode(), 0, "Successful execution should exit with code 0");
         } catch (BLauncherException | IOException e) {
             Assert.fail(e.getMessage());
@@ -915,8 +917,8 @@ public class GraphqlCmdTest extends GraphqlTest {
         }
     }
 
-    @Test(description = "Test error message of unsupported operations in schema")
-    public void testExecuteWithUnsupportedOperations1() {
+    @Test(description = "Test generating a client for a mutation that returns a scalar")
+    public void testExecuteWithScalarMutation() {
         Path graphqlConfigYaml =
                 resourceDir.resolve(Paths.get("specs", "graphql-schema-with-unsupported-operations.yaml"));
         String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
@@ -926,15 +928,20 @@ public class GraphqlCmdTest extends GraphqlTest {
         try {
             graphqlCmd.execute();
             String output = readOutput(true);
-            Assert.assertTrue(output.contains(
-                    "The provided schema includes operations that are not supported by the client generation."));
+            Assert.assertEquals(exitCaptor.getExitCode(), 0, output);
+            String client = readContentWithFormat(this.tmpDir.resolve("client.bal"));
+            Assert.assertTrue(client.contains(
+                    "remote isolated function MyMutation() returns MyMutationResponse|graphql:ClientError {"),
+                    client);
+            String types = readContentWithFormat(this.tmpDir.resolve("types.bal"));
+            Assert.assertTrue(types.contains("string updateName;"), types);
         } catch (BLauncherException | IOException e) {
             Assert.fail(e.getMessage());
         }
     }
 
-    @Test(description = "Test error message of unsupported operations in schema")
-    public void testExecuteWithUnsupportedOperations2() {
+    @Test(description = "Test the error message for a subscription, which is not supported yet")
+    public void testExecuteWithSubscription() {
         Path graphqlConfigYaml =
                 resourceDir.resolve(Paths.get("specs", "graphql-schema-with-subscription.yaml"));
         String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
@@ -944,11 +951,35 @@ public class GraphqlCmdTest extends GraphqlTest {
         try {
             graphqlCmd.execute();
             String output = readOutput(true);
-            Assert.assertTrue(output.contains(
-                    "The provided schema includes operations that are not supported by the client generation."));
+            Assert.assertTrue(output.contains("Subscription \"MySub\" is not supported yet."), output);
         } catch (BLauncherException | IOException e) {
             Assert.fail(e.getMessage());
         }
+    }
+
+    @DataProvider(name = "invalidDocuments")
+    public Object[][] invalidDocuments() {
+        return new Object[][]{
+                {"", "is empty."},
+                {"query broken { countries { name }", "has invalid syntax at line 1, column 34."}
+        };
+    }
+
+    @Test(description = "Test that an empty or invalid document gives an error instead of a stack trace",
+            dataProvider = "invalidDocuments")
+    public void testExecuteWithInvalidDocument(String content, String expectedError) throws IOException {
+        Path document = this.tmpDir.resolve("ops.graphql");
+        Files.writeString(document, content);
+        Path config = this.tmpDir.resolve(BalGraphqlConfig.FILE_NAME);
+        Files.writeString(config, "documents = ['" + document + "']\n\n[schema]\nsource = \"file\"\npath = '"
+                + resourceDir.resolve(Paths.get("specs", "schema.graphql")) + "'\n");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+
+        String output = run(exitCaptor, config.toString(), "-o", this.tmpDir.toString());
+
+        Assert.assertTrue(output.contains("GraphQL document \"" + document + "\" " + expectedError), output);
+        Assert.assertFalse(output.contains("Exception"), output);
+        Assert.assertEquals(exitCaptor.getExitCode(), 1, output);
     }
 
     @Test(description = "Test that no input gives a usage error with the synopsis instead of the full help")
