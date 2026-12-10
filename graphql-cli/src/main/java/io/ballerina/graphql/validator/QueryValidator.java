@@ -19,6 +19,9 @@
 package io.ballerina.graphql.validator;
 
 import graphql.language.Document;
+import graphql.language.SourceLocation;
+import graphql.parser.InvalidSyntaxException;
+import graphql.parser.Parser;
 import graphql.schema.GraphQLSchema;
 import graphql.validation.ValidationError;
 import graphql.validation.Validator;
@@ -35,6 +38,10 @@ import java.util.Locale;
  * This class is used to validate the GraphQL query files.
  */
 public class QueryValidator {
+    private static final String ERROR_EMPTY_DOCUMENT = "GraphQL document \"%s\" is empty.";
+    private static final String ERROR_INVALID_SYNTAX = "GraphQL document \"%s\" has invalid syntax.";
+    private static final String ERROR_INVALID_SYNTAX_AT =
+            "GraphQL document \"%s\" has invalid syntax at line %d, column %d.";
     private static QueryValidator queryValidator = null;
 
     public static QueryValidator getInstance() {
@@ -75,14 +82,28 @@ public class QueryValidator {
      * @throws IOException                          If an I/O error occurs
      */
     private void validateDocument(GraphQLSchema graphQLSchema, String document, String projectName)
-            throws QueryValidationException, IOException {
-        Document parsedDocument = Utils.getGraphQLQueryDocument(document);
+            throws QueryValidationException, ValidationException, IOException {
+        Document parsedDocument = parse(document);
 
         Validator validator = new Validator();
         List<ValidationError> validationErrors = validator.validateDocument(graphQLSchema, parsedDocument,
                 Locale.getDefault());
         if (validationErrors.size() > 0) {
             throw new QueryValidationException("Graph query validation failed.", validationErrors, projectName);
+        }
+    }
+
+    private static Document parse(String document) throws ValidationException, IOException {
+        String content = Utils.extractDocumentContent(document);
+        if (content.isBlank()) {
+            throw new ValidationException(String.format(ERROR_EMPTY_DOCUMENT, document));
+        }
+        try {
+            return new Parser().parseDocument(content);
+        } catch (InvalidSyntaxException e) {
+            SourceLocation location = e.getLocation();
+            throw new ValidationException(location == null ? String.format(ERROR_INVALID_SYNTAX, document)
+                    : String.format(ERROR_INVALID_SYNTAX_AT, document, location.getLine(), location.getColumn()));
         }
     }
 }

@@ -948,6 +948,31 @@ public class GraphqlCmdTest extends GraphqlTest {
         }
     }
 
+    @DataProvider(name = "invalidDocuments")
+    public Object[][] invalidDocuments() {
+        return new Object[][]{
+                {"", "is empty."},
+                {"query broken { countries { name }", "has invalid syntax at line 1, column 34."}
+        };
+    }
+
+    @Test(description = "Test that an empty or invalid document gives an error instead of a stack trace",
+            dataProvider = "invalidDocuments")
+    public void testExecuteWithInvalidDocument(String content, String expectedError) throws IOException {
+        Path document = this.tmpDir.resolve("ops.graphql");
+        Files.writeString(document, content);
+        Path config = this.tmpDir.resolve(BalGraphqlConfig.FILE_NAME);
+        Files.writeString(config, "documents = ['" + document + "']\n\n[schema]\nsource = \"file\"\npath = '"
+                + resourceDir.resolve(Paths.get("specs", "schema.graphql")) + "'\n");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+
+        String output = run(exitCaptor, config.toString(), "-o", this.tmpDir.toString());
+
+        Assert.assertTrue(output.contains("GraphQL document \"" + document + "\" " + expectedError), output);
+        Assert.assertFalse(output.contains("Exception"), output);
+        Assert.assertEquals(exitCaptor.getExitCode(), 1, output);
+    }
+
     @Test(description = "Test that no input gives a usage error with the synopsis instead of the full help")
     public void testExecuteWithNoArgs() throws IOException {
         ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
