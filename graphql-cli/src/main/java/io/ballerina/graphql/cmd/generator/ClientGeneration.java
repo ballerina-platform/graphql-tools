@@ -67,6 +67,9 @@ public class ClientGeneration implements Generator {
     private static final String ERROR_MISSING_DOCUMENTS =
             "The balGraphQL.toml file is missing the \"documents\" field, which is required for client generation.";
     private static final String NO_URL = null;
+    private static final String SUCCESS_MESSAGE =
+            "The client generation process is complete. The following files were written.";
+    private static final String CREATED_FILE_FORMAT = "-- %s";
 
     private final GenerationContext context;
     private final BalGraphqlConfig balGraphqlConfig;
@@ -193,6 +196,9 @@ public class ClientGeneration implements Generator {
                 throw new GenerationException(new ClientCodeGenerationException(e.getMessage(), project.getName()));
             }
         }
+        context.getOutStream().println(SUCCESS_MESSAGE);
+        outputFiles().forEach(filePath -> context.getOutStream().println(String.format(CREATED_FILE_FORMAT,
+                OutputFileGuard.displayPath(filePath))));
     }
 
     private Config readConfig(String filePath) throws FileNotFoundException, ParseException {
