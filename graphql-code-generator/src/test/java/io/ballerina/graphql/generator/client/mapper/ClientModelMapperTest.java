@@ -29,7 +29,6 @@ import io.ballerina.graphql.generator.client.model.ParameterModel;
 import io.ballerina.graphql.generator.client.model.ResponseFieldModel;
 import io.ballerina.graphql.generator.client.model.ResponseTypeModel;
 import io.ballerina.graphql.generator.common.model.EnumModel;
-import io.ballerina.graphql.generator.common.model.EnumValueModel;
 import io.ballerina.graphql.generator.common.model.InputTypeModel;
 import io.ballerina.graphql.generator.common.model.TypeModel;
 import org.testng.Assert;
@@ -91,9 +90,6 @@ public class ClientModelMapperTest {
             enum Status {
                 ACTIVE
                 INACTIVE
-                "Failed with an error"
-                error
-                json
             }
 
             enum Unused {
@@ -276,22 +272,6 @@ public class ClientModelMapperTest {
         Assert.assertEquals(client.inputTypes().stream().map(InputTypeModel::name).toList(),
                 List.of("CountryFilter", "ContinentFilter"));
         Assert.assertEquals(client.enums().stream().map(EnumModel::name).toList(), List.of("Status"));
-    }
-
-    @Test(description = "Test that enum values named after a built-in type are renamed and keep their value")
-    public void testBuiltInTypeEnumValues() throws ClientGenerationException {
-        ClientModel client = map("""
-                query countries {
-                    countries {
-                        status
-                    }
-                }
-                """);
-        Assert.assertEquals(client.enums().get(0).values(), List.of(
-                new EnumValueModel("ACTIVE", null, null),
-                new EnumValueModel("INACTIVE", null, null),
-                new EnumValueModel("error_", "error", "Failed with an error", null),
-                new EnumValueModel("json_", "json", null, null)));
     }
 
     @Test(description = "Test that the operations of every document are mapped in order")

@@ -35,7 +35,6 @@ public final class EnumEmitter {
     private static final String VALUES = "values";
     private static final String NOT_DEPRECATED = null;
     private static final String VALUE_SEPARATOR = "," + System.lineSeparator();
-    private static final String VALUE_FORMAT = "%s = \"%s\"";
 
     private EnumEmitter() {
     }
@@ -55,7 +54,6 @@ public final class EnumEmitter {
     }
 
     private static String value(EnumValueModel value) {
-        return DocEmitter.emit(value.description(), value.deprecationReason())
-                + (value.value() == null ? value.name() : String.format(VALUE_FORMAT, value.name(), value.value()));
+        return DocEmitter.emit(value.description(), value.deprecationReason()) + value.name();
     }
 }

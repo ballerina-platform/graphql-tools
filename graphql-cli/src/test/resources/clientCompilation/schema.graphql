@@ -26,14 +26,11 @@ type User {
 enum Status {
     ACTIVE
     DONE
-    error
 }
 
 enum UserState {
     ACTIVE
     BANNED
-    json
-    anydata
 }
 
 input TaskFilter {

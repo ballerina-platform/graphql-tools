@@ -33,7 +33,6 @@ import graphql.language.Type;
 import graphql.language.TypeName;
 import graphql.language.VariableDefinition;
 import graphql.schema.GraphQLEnumType;
-import graphql.schema.GraphQLEnumValueDefinition;
 import graphql.schema.GraphQLFieldDefinition;
 import graphql.schema.GraphQLFieldsContainer;
 import graphql.schema.GraphQLInputObjectType;
@@ -55,7 +54,6 @@ import io.ballerina.graphql.generator.common.mapper.DefinitionMapper;
 import io.ballerina.graphql.generator.common.mapper.Scalar;
 import io.ballerina.graphql.generator.common.mapper.TypeMapper;
 import io.ballerina.graphql.generator.common.model.EnumModel;
-import io.ballerina.graphql.generator.common.model.EnumValueModel;
 import io.ballerina.graphql.generator.common.model.InputTypeModel;
 import io.ballerina.graphql.generator.common.model.TypeModel;
 
@@ -81,10 +79,6 @@ public final class ClientModelMapper {
     private static final String DOCUMENT_SEPARATOR = System.lineSeparator();
     private static final ResponseTypeModel NO_SELECTION = null;
     private static final String NO_NAME = null;
-    // An enum value is also a constant, which cannot be named after these built-in types even when quoted, so it is
-    // renamed and keeps its GraphQL value, e.g. error_ = "error"
-    private static final Set<String> BUILT_IN_TYPE_NAMES = Set.of("error", "json", "anydata");
-    private static final String RENAMED_ENUM_VALUE_SUFFIX = "_";
     private static final String INIT_FUNCTION = "init";
     private static final String ERROR_UNNAMED_OPERATION =
             "Every operation needs a name, as the name is used for its client function.";
@@ -297,19 +291,10 @@ public final class ClientModelMapper {
         List<EnumModel> enums = new ArrayList<>();
         for (GraphQLNamedType type : types) {
             if (type instanceof GraphQLEnumType enumType) {
-                enums.add(DefinitionMapper.enumType(enumType, ClientModelMapper::enumValue));
+                enums.add(DefinitionMapper.enumType(enumType));
             }
         }
         return enums;
-    }
-
-    private static EnumValueModel enumValue(GraphQLEnumValueDefinition value) {
-        EnumValueModel enumValue = DefinitionMapper.enumValue(value);
-        if (!BUILT_IN_TYPE_NAMES.contains(value.getName())) {
-            return enumValue;
-        }
-        return new EnumValueModel(value.getName() + RENAMED_ENUM_VALUE_SUFFIX, value.getName(),
-                enumValue.description(), enumValue.deprecationReason());
     }
 
     private static String document(OperationDefinition operation, Map<String, FragmentDefinition> fragments) {
