@@ -78,8 +78,31 @@ public final class DefinitionMapper {
      * @return the enum model
      */
     public static EnumModel enumType(GraphQLEnumType enumType) {
+        return enumType(enumType, DefinitionMapper::enumValue);
+    }
+
+    /**
+     * Maps a GraphQL enum, mapping each value with the given function.
+     *
+     * @param enumType  the GraphQL enum
+     * @param enumValue maps each enum value
+     * @return the enum model
+     */
+    public static EnumModel enumType(GraphQLEnumType enumType,
+                                     Function<GraphQLEnumValueDefinition, EnumValueModel> enumValue) {
         return new EnumModel(TypeMapper.escapeName(enumType.getName()),
-                enumType.getValues().stream().map(DefinitionMapper::enumValue).toList(), enumType.getDescription());
+                enumType.getValues().stream().map(enumValue).toList(), enumType.getDescription());
+    }
+
+    /**
+     * Maps a GraphQL enum value.
+     *
+     * @param value the GraphQL enum value
+     * @return the enum value model
+     */
+    public static EnumValueModel enumValue(GraphQLEnumValueDefinition value) {
+        return new EnumValueModel(TypeMapper.escapeName(value.getName()), value.getDescription(),
+                value.isDeprecated() ? value.getDeprecationReason() : null);
     }
 
     /**
@@ -125,10 +148,5 @@ public final class DefinitionMapper {
         return new FieldModel(TypeMapper.escapeName(field.getName()), type,
                 field.hasSetDefaultValue() ? literal(field.getInputFieldDefaultValue().getValue()) : null,
                 field.getDescription(), field.isDeprecated() ? field.getDeprecationReason() : null);
-    }
-
-    private static EnumValueModel enumValue(GraphQLEnumValueDefinition value) {
-        return new EnumValueModel(TypeMapper.escapeName(value.getName()), value.getDescription(),
-                value.isDeprecated() ? value.getDeprecationReason() : null);
     }
 }

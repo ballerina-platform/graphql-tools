@@ -22,8 +22,16 @@ package io.ballerina.graphql.generator.common.model;
  * A value of a generated enum.
  *
  * @param name              the value name
+ * @param value             the GraphQL value when it differs from the name, e.g. {@code error} for {@code error_},
+ *                          or null
  * @param description       the GraphQL description, or null
  * @param deprecationReason the deprecation reason, or null if the value is not deprecated
  */
-public record EnumValueModel(String name, String description, String deprecationReason) {
+public record EnumValueModel(String name, String value, String description, String deprecationReason) {
+
+    private static final String SAME_AS_NAME = null;
+
+    public EnumValueModel(String name, String description, String deprecationReason) {
+        this(name, SAME_AS_NAME, description, deprecationReason);
+    }
 }

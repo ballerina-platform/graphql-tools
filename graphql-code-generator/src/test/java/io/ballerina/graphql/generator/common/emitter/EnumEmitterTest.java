@@ -52,4 +52,17 @@ public class EnumEmitterTest {
                 NOT_AVAILABLE
                 }""");
     }
+
+    @Test(description = "Test writing an enum value whose GraphQL value differs from its name")
+    public void testEmitValue() {
+        EnumModel status = new EnumModel("Status", List.of(
+                new EnumValueModel("ACTIVE", NO_DESCRIPTION, NOT_DEPRECATED),
+                new EnumValueModel("error_", "error", NO_DESCRIPTION, NOT_DEPRECATED)), NO_DESCRIPTION);
+
+        Assert.assertEquals(EnumEmitter.emit(status), """
+                public enum Status {
+                ACTIVE,
+                error_ = "error"
+                }""");
+    }
 }
