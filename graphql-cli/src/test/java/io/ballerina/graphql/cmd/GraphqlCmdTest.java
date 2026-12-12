@@ -50,6 +50,8 @@ import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_INVALID_CONFIGURATI
 import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_INVALID_FILE_EXTENSION;
 import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_INVALID_MODE;
 import static io.ballerina.graphql.cmd.Constants.MESSAGE_MISSING_SCHEMA_FILE;
+import static io.ballerina.graphql.common.ClientGenResources.clientConfig;
+import static io.ballerina.graphql.common.ClientGenResources.validClientConfig;
 import static io.ballerina.graphql.common.ServiceGenResources.expectedFile;
 import static io.ballerina.graphql.common.ServiceGenResources.missingCharConfig;
 import static io.ballerina.graphql.common.ServiceGenResources.missingSchemaConfig;
@@ -91,8 +93,7 @@ public class GraphqlCmdTest extends GraphqlTest {
 
     @Test(description = "Test successful graphql command execution")
     public void testExecute() {
-        Path graphqlConfigYaml = resourceDir.resolve(Paths.get("specs", "graphql.config.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
+        String[] args = {validClientConfig().toString(), "-o", this.tmpDir.toString()};
         ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
         GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
         new CommandLine(graphqlCmd).parseArgs(args);
@@ -903,9 +904,7 @@ public class GraphqlCmdTest extends GraphqlTest {
 
     @Test(description = "Test successful graphql command execution with invalid introspection URL in config file")
     public void testExecuteWithInvalidIntrospectionUrl() {
-        Path graphqlConfigYaml =
-                resourceDir.resolve(Paths.get("specs", "graphql-config-with-invalid-introspection-url.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
+        String[] args = {clientConfig("invalidIntrospectionUrl").toString(), "-o", this.tmpDir.toString()};
         ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
         GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
         new CommandLine(graphqlCmd).parseArgs(args);
@@ -920,9 +919,7 @@ public class GraphqlCmdTest extends GraphqlTest {
 
     @Test(description = "Test generating a client for a mutation that returns a scalar")
     public void testExecuteWithScalarMutation() {
-        Path graphqlConfigYaml =
-                resourceDir.resolve(Paths.get("specs", "graphql-schema-with-unsupported-operations.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
+        String[] args = {clientConfig("scalarMutation").toString(), "-o", this.tmpDir.toString()};
         ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
         GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
         new CommandLine(graphqlCmd).parseArgs(args);
@@ -943,9 +940,7 @@ public class GraphqlCmdTest extends GraphqlTest {
 
     @Test(description = "Test the error message for a subscription, which is not supported yet")
     public void testExecuteWithSubscription() {
-        Path graphqlConfigYaml =
-                resourceDir.resolve(Paths.get("specs", "graphql-schema-with-subscription.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
+        String[] args = {clientConfig("subscription").toString(), "-o", this.tmpDir.toString()};
         ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
         GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
         new CommandLine(graphqlCmd).parseArgs(args);
@@ -1075,9 +1070,8 @@ public class GraphqlCmdTest extends GraphqlTest {
     public void testClientGenerationOutsidePackage() throws IOException {
         Path outputPath = Files.createTempDirectory("no-package");
         try {
-            Path graphqlConfigYaml = resourceDir.resolve(Paths.get("specs", "graphql.config.yaml"));
             ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
-            String output = run(exitCaptor, graphqlConfigYaml.toString(), "-o", outputPath.toString());
+            String output = run(exitCaptor, validClientConfig().toString(), "-o", outputPath.toString());
             Assert.assertTrue(output.contains(notAPackage(outputPath)), output);
             assertInvalidTarget(output, exitCaptor);
             Assert.assertFalse(Files.exists(outputPath.resolve("client.bal")), output);

@@ -27,8 +27,8 @@ import org.testng.annotations.Test;
 import picocli.CommandLine;
 
 import java.io.IOException;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+
+import static io.ballerina.graphql.common.ClientGenResources.clientConfig;
 
 /**
  * This class is used to test the functionality of the GraphQL schema (SDL) file validator.
@@ -37,9 +37,7 @@ public class SDLValidatorTest extends GraphqlTest {
 
     @Test(description = "Test graphql command execution with invalid local SDL")
     public void testValidateWithInvalidLocalSdl() {
-        Path graphqlConfigYaml =
-                resourceDir.resolve(Paths.get("specs", "graphql-config-with-invalid-local-sdl.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
+        String[] args = {clientConfig("invalidSdl").toString(), "-o", this.tmpDir.toString()};
         ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
         GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
         new CommandLine(graphqlCmd).parseArgs(args);

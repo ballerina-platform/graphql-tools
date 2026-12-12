@@ -1,0 +1,5 @@
+documents = ["../../queries/invalid-country-queries.graphql"]
+
+[schema]
+source = "file"
+path = "../../schema.graphql"

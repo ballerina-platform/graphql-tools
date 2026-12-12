@@ -1,0 +1,5 @@
+documents = ["../../queries/scalar-queries.graphql"]
+
+[schema]
+source = "file"
+path = "../../schema-with-scalar.graphql"
