@@ -246,8 +246,6 @@ Every operation needs a name, which is used as the name of its remote function. 
 
 Not supported yet: subscriptions, and selecting the fields of a specific type of an interface or union (`... on User`).
 
-> **Note:** The `graphql.config.yaml` file is deprecated. Use a `balGraphQL.toml` file instead.
-
 ## Writing files
 
 - **Existing files:** if the generated files already exist, the tool lists them and asks `Overwrite these file(s)? [y/N]` (or `Merge these file(s)? [y/N]` with `--merge`). Use `--force` to overwrite or merge without asking. When the tool cannot ask, for example in CI, it fails unless `--force` is given.
