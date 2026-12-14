@@ -19,7 +19,6 @@
 module io.ballerina.graphql {
     requires io.ballerina.toml;
     requires io.ballerina.tools.api;
-    requires org.yaml.snakeyaml;
     requires io.ballerina.cli;
     requires info.picocli;
     requires org.json;

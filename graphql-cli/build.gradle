@@ -43,7 +43,6 @@ dependencies {
     testImplementation "org.apache.commons:commons-lang3:${commonsLang3Version}"
     implementation "commons-io:commons-io:${commonsIoVersion}"
     implementation "commons-logging:commons-logging:${commonsLoggingVersion}"
-    implementation "org.yaml:snakeyaml:${snakeYamlVersion}"
     implementation "com.graphql-java:graphql-java:${graphqlJavaVersion}"
     implementation "org.json:json:${orgJsonVersion}"
     dist "io.ballerina.stdlib:graphql-commons:${stdlibGraphqlVersion}"
