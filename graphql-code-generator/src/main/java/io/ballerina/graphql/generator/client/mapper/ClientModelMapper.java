@@ -46,7 +46,6 @@ import graphql.schema.GraphQLType;
 import graphql.schema.GraphQLTypeUtil;
 import io.ballerina.graphql.generator.client.exception.ClientGenerationException;
 import io.ballerina.graphql.generator.client.model.ClientModel;
-import io.ballerina.graphql.generator.client.model.EndpointModel;
 import io.ballerina.graphql.generator.client.model.OperationModel;
 import io.ballerina.graphql.generator.client.model.ParameterModel;
 import io.ballerina.graphql.generator.client.model.ResponseFieldModel;
@@ -109,14 +108,12 @@ public final class ClientModelMapper {
      * first, and its response is bound to a record named after it, e.g. {@code country} gives
      * {@code CountryResponse}. The fields of named fragments are added to the records that spread them.
      *
-     * @param clientName  the name of the generated client class
-     * @param documents   the parsed query documents
-     * @param endpointUrl the GraphQL endpoint URL, or null
+     * @param clientName the name of the generated client class
+     * @param documents  the parsed query documents
      * @return the client model
      * @throws ClientGenerationException if an operation cannot be generated
      */
-    public ClientModel map(String clientName, List<Document> documents, String endpointUrl)
-            throws ClientGenerationException {
+    public ClientModel map(String clientName, List<Document> documents) throws ClientGenerationException {
         Map<String, FragmentDefinition> fragments = new LinkedHashMap<>();
         documents.stream()
                 .flatMap(document -> document.getDefinitionsOfType(FragmentDefinition.class).stream())
@@ -132,8 +129,8 @@ public final class ClientModelMapper {
                 }
             }
         }
-        return new ClientModel(clientName, new EndpointModel(endpointUrl), List.copyOf(operations.values()),
-                inputTypes(usedTypes.values()), enums(usedTypes.values()));
+        return new ClientModel(clientName, List.copyOf(operations.values()), inputTypes(usedTypes.values()),
+                enums(usedTypes.values()));
     }
 
     private OperationModel operation(OperationDefinition operation, Map<String, FragmentDefinition> fragments,

@@ -30,8 +30,6 @@ import io.ballerina.graphql.generator.client.exception.ClientCodeGenerationExcep
 import io.ballerina.graphql.generator.client.exception.ClientGenerationException;
 import io.ballerina.graphql.generator.client.mapper.ClientModelMapper;
 import io.ballerina.graphql.generator.client.model.ClientModel;
-import io.ballerina.graphql.generator.client.pojo.Default;
-import io.ballerina.graphql.generator.client.pojo.Extension;
 import io.ballerina.graphql.generator.utils.GeneratedFile;
 import org.ballerinalang.formatter.core.Formatter;
 import org.ballerinalang.formatter.core.FormatterException;
@@ -53,7 +51,6 @@ public class ClientCodeGenerator extends CodeGenerator {
     public static final String TYPES_FILE_NAME = "types.bal";
     public static final String CONFIG_FILE_NAME = "config.bal";
     private static final String CLIENT_NAME = "GraphqlClient";
-    private static final String NO_URL = null;
     private static final String ERROR_READ_DOCUMENT = "Could not read the document \"%s\": %s";
     private static final String ERROR_FORMAT = "Could not format the generated %s file: %s";
     private static final String ERROR_WRITE = "Could not write the generated files: %s";
@@ -69,41 +66,19 @@ public class ClientCodeGenerator extends CodeGenerator {
     }
 
     /**
-     * Generates the client files, taking the endpoint URL from the {@code extensions} of a
-     * {@code graphql.config.yaml} project.
+     * Generates the client files.
      *
      * @param project the client project
      * @return the generated files
      * @throws ClientGenerationException if the client cannot be generated
      */
     public List<GeneratedFile> generateBalSources(GraphqlClientProject project) throws ClientGenerationException {
-        Default endpoint = defaultEndpoint(project.getExtensions());
-        return generateBalSources(project, endpoint == null ? NO_URL : endpoint.getUrl());
-    }
-
-    /**
-     * Generates the client files.
-     *
-     * @param project     the client project
-     * @param endpointUrl the default URL of the GraphQL service, or null if it must be set in {@code Config.toml}
-     * @return the generated files
-     * @throws ClientGenerationException if the client cannot be generated
-     */
-    public List<GeneratedFile> generateBalSources(GraphqlClientProject project, String endpointUrl)
-            throws ClientGenerationException {
         ClientModel model = new ClientModelMapper(project.getGraphQLSchema())
-                .map(CLIENT_NAME, documents(project.getDocuments()), endpointUrl);
+                .map(CLIENT_NAME, documents(project.getDocuments()));
         return List.of(
                 source(project, GeneratedFile.GenFileType.GEN_SRC, CLIENT_FILE_NAME, model, ClientEmitter::emit),
                 source(project, GeneratedFile.GenFileType.MODEL_SRC, TYPES_FILE_NAME, model, TypesEmitter::emit),
                 source(project, GeneratedFile.GenFileType.CONFIG_SRC, CONFIG_FILE_NAME, model, ConfigEmitter::emit));
-    }
-
-    private static Default defaultEndpoint(Extension extensions) {
-        if (extensions == null || extensions.getEndpoints() == null) {
-            return null;
-        }
-        return extensions.getEndpoints().getDefaultName();
     }
 
     private static List<Document> documents(List<String> paths) throws ClientGenerationException {

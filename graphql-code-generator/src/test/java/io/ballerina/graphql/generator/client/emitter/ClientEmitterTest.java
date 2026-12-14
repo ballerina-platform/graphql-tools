@@ -39,7 +39,6 @@ import java.util.List;
 public class ClientEmitterTest {
 
     private static final String CLIENT_NAME = "GraphqlClient";
-    private static final String URL = "http://localhost:9090/graphql";
     private static final String COUNTRY_QUERY = "query country($code: ID!) { country(code: $code) { name } }";
     private static final ClientModelMapper MAPPER = new ClientModelMapper(UnExecutableSchemaGenerator
             .makeUnExecutableSchema(new SchemaParser().parse("""
@@ -138,7 +137,7 @@ public class ClientEmitterTest {
     }
 
     private static String emit(String document) throws ClientGenerationException, FormatterException {
-        return Formatter.format(ClientEmitter.emit(MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL)));
+        return Formatter.format(ClientEmitter.emit(MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)))));
     }
 
     private static String resource(String path) throws IOException {

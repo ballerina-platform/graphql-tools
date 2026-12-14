@@ -39,7 +39,6 @@ import java.util.List;
 public class TypesEmitterTest {
 
     private static final String CLIENT_NAME = "GraphqlClient";
-    private static final String URL = "http://localhost:9090/graphql";
     private static final String LAST_CONNECTION_CONFIG_LINE = "public const CHUNKING_NEVER = \"NEVER\";\n";
     private static final ClientModelMapper MAPPER = new ClientModelMapper(UnExecutableSchemaGenerator
             .makeUnExecutableSchema(new SchemaParser().parse("""
@@ -225,7 +224,7 @@ public class TypesEmitterTest {
     }
 
     private static String emit(String document) throws ClientGenerationException, FormatterException {
-        return Formatter.format(TypesEmitter.emit(MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL)));
+        return Formatter.format(TypesEmitter.emit(MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)))));
     }
 
     private static String afterConnectionConfig(String types) {

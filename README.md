@@ -232,7 +232,7 @@ public function main() returns error? {
 }
 ```
 
-- **Service URL:** with an `introspection` schema, `serviceUrl` defaults to the `endpoint`. Otherwise, set it in `Config.toml`, which also lets each environment use its own URL:
+- **Service URL:** `serviceUrl` has no default. Set it in `Config.toml`, which also lets each environment use its own URL:
 
   ```toml
   serviceUrl = "https://example.com/graphql"

@@ -47,7 +47,6 @@ public class ClientModelMapperTest {
     private static final boolean ID = true;
     private static final boolean OPTIONAL = true;
     private static final String CLIENT_NAME = "GraphqlClient";
-    private static final String URL = "http://localhost:9090/graphql";
 
     private static final String SCHEMA = """
             scalar DateTime
@@ -312,9 +311,8 @@ public class ClientModelMapperTest {
     public void testDocuments() throws ClientGenerationException {
         ClientModel client = MAPPER.map(CLIENT_NAME, List.of(
                 Parser.parse("query country($code: ID!) { country(code: $code) { name } }"),
-                Parser.parse("query countries { countries { name } }")), URL);
+                Parser.parse("query countries { countries { name } }")));
         Assert.assertEquals(client.clientName(), CLIENT_NAME);
-        Assert.assertEquals(client.endpoint().url(), URL);
         Assert.assertEquals(client.operations().stream().map(OperationModel::name).toList(),
                 List.of("country", "countries"));
     }
@@ -344,7 +342,7 @@ public class ClientModelMapperTest {
             dataProvider = "unsupportedDocuments")
     public void testUnsupportedDocuments(String document, String expectedMessage) {
         ClientGenerationException error = Assert.expectThrows(ClientGenerationException.class,
-                () -> MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL));
+                () -> MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document))));
         Assert.assertEquals(error.getMessage(), expectedMessage);
     }
 
@@ -352,13 +350,13 @@ public class ClientModelMapperTest {
     public void testMissingMutationType() {
         ClientModelMapper mapper = new ClientModelMapper(schema("type Query { a: Int }"));
         ClientGenerationException error = Assert.expectThrows(ClientGenerationException.class,
-                () -> mapper.map(CLIENT_NAME, List.of(Parser.parse("mutation add { a }")), URL));
+                () -> mapper.map(CLIENT_NAME, List.of(Parser.parse("mutation add { a }"))));
         Assert.assertEquals(error.getMessage(),
                 "Operation \"add\" is a mutation, but the schema has no mutation type.");
     }
 
     private static ClientModel map(String document) throws ClientGenerationException {
-        return MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)), URL);
+        return MAPPER.map(CLIENT_NAME, List.of(Parser.parse(document)));
     }
 
     private static OperationModel operation(String document) throws ClientGenerationException {

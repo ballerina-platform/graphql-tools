@@ -19,7 +19,6 @@
 package io.ballerina.graphql.generator.client.emitter;
 
 import io.ballerina.graphql.generator.client.model.ClientModel;
-import io.ballerina.graphql.generator.client.model.EndpointModel;
 import org.ballerinalang.formatter.core.Formatter;
 import org.ballerinalang.formatter.core.FormatterException;
 import org.testng.Assert;
@@ -33,34 +32,13 @@ import java.util.List;
 public class ConfigEmitterTest {
 
     private static final String CLIENT_NAME = "GraphqlClient";
-    private static final String NO_URL = null;
 
-    @Test(description = "Test that the endpoint is the default service URL")
+    @Test(description = "Test that the service URL has no default, so it must be set in Config.toml")
     public void testEmit() throws FormatterException {
-        Assert.assertEquals(emit("http://localhost:9090/graphql"), """
-                # The URL of the GraphQL service
-                configurable string serviceUrl = "http://localhost:9090/graphql";
-                """);
-    }
-
-    @Test(description = "Test that the service URL must be set in Config.toml when there is no endpoint")
-    public void testEmitWithoutEndpoint() throws FormatterException {
-        Assert.assertEquals(emit(NO_URL), """
+        Assert.assertEquals(Formatter.format(ConfigEmitter.emit(
+                new ClientModel(CLIENT_NAME, List.of(), List.of(), List.of()))), """
                 # The URL of the GraphQL service
                 configurable string serviceUrl = ?;
                 """);
-    }
-
-    @Test(description = "Test that quotes and backslashes in the endpoint are escaped")
-    public void testEmitEscapedUrl() throws FormatterException {
-        Assert.assertEquals(emit("http://localhost/a\"b\\c"), """
-                # The URL of the GraphQL service
-                configurable string serviceUrl = "http://localhost/a\\"b\\\\c";
-                """);
-    }
-
-    private static String emit(String url) throws FormatterException {
-        return Formatter.format(ConfigEmitter.emit(new ClientModel(CLIENT_NAME, new EndpointModel(url),
-                List.of(), List.of(), List.of())));
     }
 }

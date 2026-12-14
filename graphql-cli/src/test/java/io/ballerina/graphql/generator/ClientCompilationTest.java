@@ -37,7 +37,6 @@ import java.util.List;
  */
 public class ClientCompilationTest extends GraphqlTest {
 
-    private static final String NO_URL = null;
 
     @DataProvider(name = "schemas")
     public Object[][] schemas() {
@@ -56,7 +55,7 @@ public class ClientCompilationTest extends GraphqlTest {
         Utils.validateGraphqlProject(project);
         QueryValidator.getInstance().validate(project);
 
-        TestUtils.writeSources(new ClientCodeGenerator().generateBalSources(project, NO_URL), packageRoot);
+        TestUtils.writeSources(new ClientCodeGenerator().generateBalSources(project), packageRoot);
 
         DiagnosticResult diagnosticResult = TestUtils.getDiagnosticResult(packageRoot);
         Assert.assertTrue(diagnosticResult.errors().isEmpty(),

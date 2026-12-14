@@ -46,14 +46,6 @@ public class ClientCodeGeneratorTest extends GraphqlTest {
         Assert.assertTrue(files.get(2).getContent().contains("configurable string serviceUrl = ?;"));
     }
 
-    @Test(description = "Test that the endpoint URL becomes the default service URL")
-    public void testGenerateBalSourcesWithEndpointUrl() throws Exception {
-        List<GeneratedFile> files = generate("graphql-config-with-auth-client-config.yaml");
-
-        Assert.assertTrue(files.get(2).getContent()
-                .contains("configurable string serviceUrl = \"http://localhost:9090/graphql\";"));
-    }
-
     private List<GeneratedFile> generate(String configFile) throws Exception {
         List<GraphqlClientProject> projects = TestUtils.getValidatedMockProjects(
                 this.resourceDir.resolve(Paths.get("specs", configFile)).toString(), this.tmpDir);

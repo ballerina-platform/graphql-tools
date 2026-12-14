@@ -27,11 +27,10 @@ import java.util.List;
  * Everything needed to generate one GraphQL client.
  *
  * @param clientName the name of the generated client class
- * @param endpoint   the endpoint the client connects to
  * @param operations the operations in the query documents, one remote function each
  * @param inputTypes the input types the operations use
  * @param enums      the enums the operations use
  */
-public record ClientModel(String clientName, EndpointModel endpoint, List<OperationModel> operations,
+public record ClientModel(String clientName, List<OperationModel> operations,
                           List<InputTypeModel> inputTypes, List<EnumModel> enums) {
 }

@@ -156,16 +156,15 @@ public class BalGraphqlConfigGenerationTest {
         clientGeneration(writeConfig(withDocuments(introspectionConfig("/graphql")))).validate();
     }
 
-    @Test(description = "Test that an introspected endpoint is the default service URL of the generated client, and "
-            + "that the schema headers do not add an auth config")
-    public void testClientFromIntrospectionUsesEndpoint() throws IOException, ParseException, GenerationException {
+    @Test(description = "Test that an introspected endpoint is not the default service URL of the generated client, "
+            + "and that the schema headers do not add an auth config")
+    public void testClientFromIntrospectionHasNoServiceUrl() throws IOException, ParseException, GenerationException {
         String config = withDocuments(introspectionConfig("/graphql"))
                 + "\n[schema.headers]\nAuthorization = \"Bearer abc123\"\n";
         generateClient(writeConfig(config));
 
         String configFile = Files.readString(outputPath.resolve("config.bal"));
-        Assert.assertTrue(configFile.contains("configurable string serviceUrl = \"" + server.url("/graphql") + "\";"),
-                configFile);
+        Assert.assertTrue(configFile.contains("configurable string serviceUrl = ?;"), configFile);
         Assert.assertFalse(configFile.contains("token"), configFile);
         String types = Files.readString(outputPath.resolve("types.bal"));
         Assert.assertFalse(types.contains(" auth;"), types);
