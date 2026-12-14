@@ -574,25 +574,6 @@ public class GraphqlCmdTest extends GraphqlTest {
         }
     }
 
-    @Test(description = "Test graphql command execution with invalid config file extension")
-    public void testExecuteWithInvalidConfigFileExtension() {
-        Path graphqlConfigYaml = this.tmpDir.resolve("graphql.config.yam");
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
-        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
-        GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
-        new CommandLine(graphqlCmd).parseArgs(args);
-        String message = String.format(MESSAGE_FOR_INVALID_FILE_EXTENSION, graphqlConfigYaml);
-        try {
-            Files.writeString(graphqlConfigYaml, "");
-            graphqlCmd.execute();
-            String output = readOutput(true);
-            Assert.assertTrue(output.contains(message), output);
-            assertInvalidTarget(output, exitCaptor);
-        } catch (BLauncherException | IOException e) {
-            Assert.fail(e.getMessage());
-        }
-    }
-
     @DataProvider(name = "invalidFileNameExtension")
     public Object[] createInvalidFileNameExtensionData() {
         return new Object[]{"graphql.config.yaml", "graphql.config.yml", "graphql.config.yam", "service.bl",
