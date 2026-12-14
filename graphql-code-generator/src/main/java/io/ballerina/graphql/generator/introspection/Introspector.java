@@ -18,9 +18,6 @@
 
 package io.ballerina.graphql.generator.introspection;
 
-import io.ballerina.graphql.generator.client.pojo.Default;
-import io.ballerina.graphql.generator.client.pojo.Endpoints;
-import io.ballerina.graphql.generator.client.pojo.Extension;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -147,22 +144,7 @@ public class Introspector {
     }
 
     /**
-     * Returns the introspection results map for a given GraphQL schema URL.
-     *
-     * @param schema                                the GraphQL schema URL value of the Graphql config file
-     * @param extensions                            the extensions value of the Graphql config file
-     * @return                                      the introspection results map
-     * @throws IntrospectionException                If an error occurs during introspection of the GraphQL API
-     */
-    public Map<String, Object> getIntrospectionResult(String schema, Extension extensions)
-            throws IntrospectionException {
-        return getIntrospectionResult(schema, extractHeaders(extensions));
-    }
-
-    /**
-     * Returns the introspection results map for a given GraphQL endpoint using a plain headers map, for callers
-     * that do not have the GraphQL config file's nested extensions/endpoints/default structure (e.g. the
-     * balGraphQL.toml configuration, whose headers are a flat table).
+     * Returns the introspection results map for a given GraphQL endpoint.
      *
      * @param endpoint                               the GraphQL endpoint to introspect
      * @param headers                                the headers to send with the introspection request, or null
@@ -198,18 +180,6 @@ public class Introspector {
                     "endpoint with relevant headers or a local SDL file path." +
                     (e.getMessage() != null ? "\n" + e.getMessage() : ""));
         }
-    }
-
-    private Map<String, String> extractHeaders(Extension extensions) {
-        if (extensions == null) {
-            return null;
-        }
-        Endpoints endpoints = extensions.getEndpoints();
-        if (endpoints == null) {
-            return null;
-        }
-        Default defaultName = endpoints.getDefaultName();
-        return defaultName == null ? null : defaultName.getHeaders();
     }
 
     private HttpRequest createHttpRequest(String endpoint, Map<String, String> headers) {

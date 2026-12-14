@@ -34,7 +34,6 @@ module io.ballerina.graphql {
     requires io.ballerina.graphql.generator;
     requires io.ballerina.graphql.schema;
     exports io.ballerina.graphql.cmd;
-    exports io.ballerina.graphql.cmd.pojo;
     exports io.ballerina.graphql.exception;
     exports io.ballerina.graphql.validator;
 }

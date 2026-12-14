@@ -52,7 +52,7 @@ public class ClientCodeGeneratorTest extends GraphqlTest {
 
     private List<GeneratedFile> generate() throws Exception {
         GraphqlClientProject project = new GraphqlClientProject("root", specFile("schema.graphql").toString(),
-                List.of(specFile("queries/country-queries.graphql").toString()), null, this.tmpDir.toString());
+                List.of(specFile("queries/country-queries.graphql").toString()), this.tmpDir.toString());
         Utils.validateGraphqlProject(project);
         QueryValidator.getInstance().validate(project);
         return new ClientCodeGenerator().generateBalSources(project);

@@ -33,7 +33,6 @@ module io.ballerina.graphql.generator {
     exports io.ballerina.graphql.generator.client;
     exports io.ballerina.graphql.generator.service;
     exports io.ballerina.graphql.generator.utils;
-    exports io.ballerina.graphql.generator.client.pojo;
     exports io.ballerina.graphql.generator.client.exception;
     exports io.ballerina.graphql.generator.introspection;
     exports io.ballerina.graphql.generator.service.exception;

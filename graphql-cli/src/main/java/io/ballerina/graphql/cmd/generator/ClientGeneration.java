@@ -23,31 +23,19 @@ import io.ballerina.graphql.cmd.Utils;
 import io.ballerina.graphql.cmd.config.BalGraphqlConfig;
 import io.ballerina.graphql.cmd.config.SchemaConfig;
 import io.ballerina.graphql.cmd.config.SchemaSource;
-import io.ballerina.graphql.cmd.pojo.Config;
-import io.ballerina.graphql.cmd.pojo.Project;
 import io.ballerina.graphql.exception.GenerationException;
-import io.ballerina.graphql.exception.ParseException;
 import io.ballerina.graphql.exception.SDLValidationException;
 import io.ballerina.graphql.exception.ValidationException;
 import io.ballerina.graphql.generator.client.GraphqlClientProject;
 import io.ballerina.graphql.generator.client.exception.ClientCodeGenerationException;
 import io.ballerina.graphql.generator.client.exception.ClientGenerationException;
 import io.ballerina.graphql.generator.client.generator.ClientCodeGenerator;
-import io.ballerina.graphql.generator.client.pojo.Extension;
 import io.ballerina.graphql.generator.introspection.IntrospectionException;
 import io.ballerina.graphql.generator.utils.CodeGeneratorUtils;
 import io.ballerina.graphql.generator.utils.GeneratedFile;
-import io.ballerina.graphql.validator.ConfigValidator;
 import io.ballerina.graphql.validator.QueryValidator;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.Constructor;
-import org.yaml.snakeyaml.error.YAMLException;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -55,12 +43,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_EMPTY_CONFIGURATION_FILE;
-import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_INVALID_CONFIGURATION_FILE_CONTENT;
 import static io.ballerina.graphql.generator.GraphqlProject.ROOT_PROJECT_NAME;
 
 /**
- * Generates a Ballerina client for a given GraphQL configuration file.
+ * Generates a Ballerina client for a balGraphQL.toml file.
  */
 public class ClientGeneration implements Generator {
 
@@ -88,13 +74,10 @@ public class ClientGeneration implements Generator {
     public void validate() throws GenerationException {
         this.outputPath = PackageOutput.resolve(context.getTargetOutputPath(), context.getModuleName()).outputPath();
         this.licenseHeader = LicenseHeader.read(context.getLicensePath(), context.getExecutionPath());
-        this.projects = this.balGraphqlConfig == null ? populateProjectsFromYamlConfig()
-                : populateProjectsFromBalGraphqlConfig();
+        this.projects = populateProjects();
         try {
             for (GraphqlClientProject project : this.projects) {
-                // A "url" or "introspection" project already had its schema fetched and attached while it was
-                // being populated, since that requires dispatching on the configured schema source rather than
-                // Utils.validateGraphqlProject's URL-prefix-implies-introspection inference.
+                // A "url" or "introspection" schema is already fetched, so only a schema file is read here.
                 if (project.getGraphQLSchema() == null) {
                     Utils.validateGraphqlProject(project);
                 }
@@ -105,17 +88,7 @@ public class ClientGeneration implements Generator {
         }
     }
 
-    private List<GraphqlClientProject> populateProjectsFromYamlConfig() throws GenerationException {
-        try {
-            Config config = readConfig(context.getInputPath());
-            ConfigValidator.getInstance().validate(config);
-            return populateProjects(config);
-        } catch (ParseException | IOException | ValidationException e) {
-            throw new GenerationException(e);
-        }
-    }
-
-    private List<GraphqlClientProject> populateProjectsFromBalGraphqlConfig() throws GenerationException {
+    private List<GraphqlClientProject> populateProjects() throws GenerationException {
         if (!this.balGraphqlConfig.hasDocuments()) {
             throw new GenerationException(ERROR_MISSING_DOCUMENTS);
         }
@@ -128,7 +101,7 @@ public class ClientGeneration implements Generator {
         List<GraphqlClientProject> graphqlClientProjects = new ArrayList<>();
         if (schemaConfig.source() == SchemaSource.FILE) {
             String schema = configDirectory.resolve(schemaConfig.path()).normalize().toString();
-            graphqlClientProjects.add(new GraphqlClientProject(ROOT_PROJECT_NAME, schema, documents, null,
+            graphqlClientProjects.add(new GraphqlClientProject(ROOT_PROJECT_NAME, schema, documents,
                     this.outputPath.toString()));
             return graphqlClientProjects;
         }
@@ -140,7 +113,7 @@ public class ClientGeneration implements Generator {
             throws GenerationException {
         String schemaLocation = schemaConfig.source() == SchemaSource.URL
                 ? schemaConfig.url() : schemaConfig.endpoint();
-        GraphqlClientProject project = new GraphqlClientProject(ROOT_PROJECT_NAME, schemaLocation, documents, null,
+        GraphqlClientProject project = new GraphqlClientProject(ROOT_PROJECT_NAME, schemaLocation, documents,
                 this.outputPath.toString());
         try {
             project.setGraphQLSchema(Utils.resolveGraphQLSchema(schemaConfig));
@@ -190,45 +163,5 @@ public class ClientGeneration implements Generator {
         context.getOutStream().println(SUCCESS_MESSAGE);
         outputFiles().forEach(filePath -> context.getOutStream().println(String.format(CREATED_FILE_FORMAT,
                 OutputFileGuard.displayPath(filePath))));
-    }
-
-    private Config readConfig(String filePath) throws FileNotFoundException, ParseException {
-        try {
-            InputStream inputStream = new FileInputStream(new File(filePath));
-            Constructor constructor = Utils.getProcessedConstructor();
-            Yaml yaml = new Yaml(constructor);
-            Config config = yaml.load(inputStream);
-            if (config == null) {
-                throw new ParseException(MESSAGE_FOR_EMPTY_CONFIGURATION_FILE);
-            }
-            return config;
-        } catch (YAMLException e) {
-            throw new ParseException(MESSAGE_FOR_INVALID_CONFIGURATION_FILE_CONTENT + e.getMessage());
-        }
-    }
-
-    private List<GraphqlClientProject> populateProjects(Config config) {
-        List<GraphqlClientProject> graphqlClientProjects = new ArrayList<>();
-        String schema = config.getSchema();
-        List<String> documents = config.getDocuments();
-        Extension extensions = config.getExtensions();
-        Map<String, Project> configProjects = config.getProjects();
-        String targetOutputPath = this.outputPath.toString();
-
-        if (schema != null || documents != null || extensions != null) {
-            graphqlClientProjects.add(new GraphqlClientProject(ROOT_PROJECT_NAME, schema, documents, extensions,
-                    targetOutputPath));
-        }
-
-        if (configProjects != null) {
-            for (String projectName : configProjects.keySet()) {
-                graphqlClientProjects.add(new GraphqlClientProject(projectName,
-                        configProjects.get(projectName).getSchema(),
-                        configProjects.get(projectName).getDocuments(),
-                        configProjects.get(projectName).getExtensions(),
-                        targetOutputPath));
-            }
-        }
-        return graphqlClientProjects;
     }
 }

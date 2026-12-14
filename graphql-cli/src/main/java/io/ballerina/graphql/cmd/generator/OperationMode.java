@@ -28,15 +28,13 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import static io.ballerina.graphql.cmd.Constants.BAL_EXTENSION;
-import static io.ballerina.graphql.cmd.Constants.YAML_EXTENSION;
-import static io.ballerina.graphql.cmd.Constants.YML_EXTENSION;
 
 /**
  * The operation mode for the GraphQL code generator.
  */
 public enum OperationMode {
 
-    CLIENT("client", Set.of(YAML_EXTENSION, YML_EXTENSION)),
+    CLIENT("client", Set.of()),
     SCHEMA("schema", Set.of(BAL_EXTENSION)),
     SERVICE("service", Set.of());
 
