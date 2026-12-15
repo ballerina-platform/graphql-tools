@@ -31,6 +31,8 @@ import io.ballerina.graphql.generator.client.GraphqlClientProject;
 import io.ballerina.graphql.generator.client.Utils;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
@@ -38,6 +40,7 @@ import java.util.Locale;
  * This class is used to validate the GraphQL query files.
  */
 public class QueryValidator {
+    private static final String ERROR_DOCUMENT_NOT_FOUND = "GraphQL document \"%s\" does not exist.";
     private static final String ERROR_EMPTY_DOCUMENT = "GraphQL document \"%s\" is empty.";
     private static final String ERROR_INVALID_SYNTAX = "GraphQL document \"%s\" has invalid syntax.";
     private static final String ERROR_INVALID_SYNTAX_AT =
@@ -94,6 +97,9 @@ public class QueryValidator {
     }
 
     private static Document parse(String document) throws ValidationException, IOException {
+        if (!Files.isRegularFile(Path.of(document))) {
+            throw new ValidationException(String.format(ERROR_DOCUMENT_NOT_FOUND, document));
+        }
         String content = Utils.extractDocumentContent(document);
         if (content.isBlank()) {
             throw new ValidationException(String.format(ERROR_EMPTY_DOCUMENT, document));

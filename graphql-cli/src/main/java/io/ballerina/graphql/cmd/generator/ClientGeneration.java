@@ -19,6 +19,7 @@
 package io.ballerina.graphql.cmd.generator;
 
 import graphql.schema.idl.errors.SchemaProblem;
+import io.ballerina.graphql.cmd.Constants;
 import io.ballerina.graphql.cmd.Utils;
 import io.ballerina.graphql.cmd.config.BalGraphqlConfig;
 import io.ballerina.graphql.cmd.config.SchemaConfig;
@@ -36,6 +37,7 @@ import io.ballerina.graphql.generator.utils.GeneratedFile;
 import io.ballerina.graphql.validator.QueryValidator;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -100,7 +102,11 @@ public class ClientGeneration implements Generator {
         }
         List<GraphqlClientProject> graphqlClientProjects = new ArrayList<>();
         if (schemaConfig.source() == SchemaSource.FILE) {
-            String schema = configDirectory.resolve(schemaConfig.path()).normalize().toString();
+            Path schemaPath = configDirectory.resolve(schemaConfig.path()).normalize();
+            if (!Files.isRegularFile(schemaPath)) {
+                throw new GenerationException(String.format(Constants.MESSAGE_MISSING_SCHEMA_FILE, schemaPath));
+            }
+            String schema = schemaPath.toString();
             graphqlClientProjects.add(new GraphqlClientProject(ROOT_PROJECT_NAME, schema, documents,
                     this.outputPath.toString()));
             return graphqlClientProjects;
