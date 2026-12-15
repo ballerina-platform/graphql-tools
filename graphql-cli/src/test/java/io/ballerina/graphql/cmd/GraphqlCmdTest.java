@@ -810,6 +810,37 @@ public class GraphqlCmdTest extends GraphqlTest {
         }
     }
 
+    @Test(description = "Test that a missing client document is reported by its path")
+    public void testExecuteWithMissingDocument() throws IOException {
+        Path config = clientConfig("missingDocument");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+        String output = run(exitCaptor, config.toString(), "-o", this.tmpDir.toString());
+        Assert.assertTrue(output.contains(String.format("GraphQL document \"%s\" does not exist.",
+                config.resolveSibling("missing.graphql"))), output);
+        Assert.assertEquals(exitCaptor.getExitCode(), 1, output);
+        Assert.assertFalse(Files.exists(this.tmpDir.resolve("client.bal")), output);
+    }
+
+    @Test(description = "Test that a missing client schema file is reported by its path")
+    public void testExecuteWithMissingClientSchema() throws IOException {
+        Path config = clientConfig("missingSchema");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+        String output = run(exitCaptor, config.toString(), "-o", this.tmpDir.toString());
+        Assert.assertTrue(output.contains(String.format(MESSAGE_MISSING_SCHEMA_FILE,
+                config.resolveSibling("missing.graphql"))), output);
+        Assert.assertEquals(exitCaptor.getExitCode(), 1, output);
+        Assert.assertFalse(Files.exists(this.tmpDir.resolve("client.bal")), output);
+    }
+
+    @Test(description = "Test that a YAML config file is not a supported input in client mode")
+    public void testExecuteWithYamlConfigInClientMode() throws IOException {
+        Path yaml = Files.writeString(this.tmpDir.resolve("graphql.config.yaml"), "");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+        String output = run(exitCaptor, yaml.toString(), "-o", this.tmpDir.toString(), "--mode", "client");
+        Assert.assertTrue(output.contains(String.format(MESSAGE_FOR_INVALID_FILE_EXTENSION, yaml)), output);
+        assertInvalidTarget(output, exitCaptor);
+    }
+
     @Test(description = "Test generating a client for a mutation that returns a scalar")
     public void testExecuteWithScalarMutation() {
         String[] args = {clientConfig("scalarMutation").toString(), "-o", this.tmpDir.toString()};
