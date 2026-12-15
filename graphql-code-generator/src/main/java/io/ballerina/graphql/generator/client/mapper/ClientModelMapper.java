@@ -87,6 +87,10 @@ public final class ClientModelMapper {
     private static final String ERROR_INIT_OPERATION = "Operation \"init\" can't be a client function, as the client "
             + "already has an init function. Rename the operation.";
     private static final String ERROR_DUPLICATE_OPERATION = "Operation \"%s\" is defined more than once.";
+    // The client function keeps the operation's document in a local of this name
+    private static final String DOCUMENT_LOCAL = "document";
+    private static final String ERROR_RESERVED_VARIABLE = "Variable \"$%s\" of operation \"%s\" can't be used, as "
+            + "the client function already uses the name \"%s\". Rename the variable.";
     private static final String ERROR_SUBSCRIPTION = "Subscription \"%s\" is not supported yet.";
     private static final String ERROR_NO_ROOT_TYPE = "Operation \"%s\" is a %s, but the schema has no %s type.";
     private static final String ERROR_UNKNOWN_TYPE = "Type \"%s\" is not defined in the schema.";
@@ -155,6 +159,10 @@ public final class ClientModelMapper {
         }
         List<ParameterModel> parameters = new ArrayList<>();
         for (VariableDefinition variable : operation.getVariableDefinitions()) {
+            if (variable.getName().equals(DOCUMENT_LOCAL)) {
+                throw new ClientGenerationException(String.format(ERROR_RESERVED_VARIABLE, variable.getName(),
+                        name, DOCUMENT_LOCAL));
+            }
             GraphQLType type = schemaType(variable.getType());
             addUsedTypes(type, usedTypes);
             parameters.add(new ParameterModel(TypeMapper.escapeName(variable.getName()), variable.getName(),

@@ -324,6 +324,9 @@ public class ClientModelMapperTest {
                 {"query init { type }", "Operation \"init\" can't be a client function, as the client already has "
                         + "an init function. Rename the operation."},
                 {"query type { type } query type { type }", "Operation \"type\" is defined more than once."},
+                {"query country($document: ID!) { country(code: $document) { name } }",
+                        "Variable \"$document\" of operation \"country\" can't be used, as the client function "
+                                + "already uses the name \"document\". Rename the variable."},
                 {"subscription countryAdded { countryAdded { name } }",
                         "Subscription \"countryAdded\" is not supported yet."},
                 {"query node { node(id: \"1\") { ... on Country { name } } }",
