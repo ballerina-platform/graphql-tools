@@ -92,6 +92,16 @@ public final class ClientModelMapper {
     private static final Set<String> FUNCTION_LOCALS = Set.of("document", "variables");
     private static final String ERROR_RESERVED_VARIABLE = "Variable \"$%s\" of operation \"%s\" can't be used, as "
             + "the client function already uses the name \"%s\". Rename the variable.";
+    // The types the connection_config.bal template writes to types.bal
+    private static final Set<String> CLIENT_TYPES = Set.of("ConnectionConfig", "ClientHttp1Settings", "KeepAlive",
+            "Chunking", "ProxyConfig");
+    private static final String ERROR_CLIENT_TYPE_CLASH =
+            "Schema type \"%s\" can't be used, as the client already has a type of that name.";
+    private static final String ERROR_RESPONSE_TYPE_CLASH = "Operation \"%s\" can't be a client function, as its "
+            + "response type \"%s\" is also the name of %s. Rename the operation.";
+    private static final String OPERATION_OWNER = "operation \"%s\"";
+    private static final String INPUT_TYPE_OWNER = "input type \"%s\"";
+    private static final String ENUM_OWNER = "enum \"%s\"";
     private static final String ERROR_SUBSCRIPTION = "Subscription \"%s\" is not supported yet.";
     private static final String ERROR_NO_ROOT_TYPE = "Operation \"%s\" is a %s, but the schema has no %s type.";
     private static final String ERROR_UNKNOWN_TYPE = "Type \"%s\" is not defined in the schema.";
@@ -135,8 +145,38 @@ public final class ClientModelMapper {
                 }
             }
         }
-        return new ClientModel(clientName, List.copyOf(operations.values()), inputTypes(usedTypes.values()),
-                enums(usedTypes.values()));
+        List<InputTypeModel> inputTypes = inputTypes(usedTypes.values());
+        List<EnumModel> enums = enums(usedTypes.values());
+        checkTypeNames(operations, inputTypes, enums);
+        return new ClientModel(clientName, List.copyOf(operations.values()), inputTypes, enums);
+    }
+
+    // All generated types are written to types.bal, so their names must be unique
+    private static void checkTypeNames(Map<String, OperationModel> operations, List<InputTypeModel> inputTypes,
+                                       List<EnumModel> enums) throws ClientGenerationException {
+        Map<String, String> owners = new LinkedHashMap<>();
+        for (InputTypeModel inputType : inputTypes) {
+            addSchemaType(owners, inputType.name(), String.format(INPUT_TYPE_OWNER, inputType.name()));
+        }
+        for (EnumModel anEnum : enums) {
+            addSchemaType(owners, anEnum.name(), String.format(ENUM_OWNER, anEnum.name()));
+        }
+        for (Map.Entry<String, OperationModel> operation : operations.entrySet()) {
+            String responseType = operation.getValue().responseType().name();
+            String owner = owners.putIfAbsent(responseType, String.format(OPERATION_OWNER, operation.getKey()));
+            if (owner != null) {
+                throw new ClientGenerationException(String.format(ERROR_RESPONSE_TYPE_CLASH, operation.getKey(),
+                        responseType, owner));
+            }
+        }
+    }
+
+    private static void addSchemaType(Map<String, String> owners, String name, String owner)
+            throws ClientGenerationException {
+        if (CLIENT_TYPES.contains(name)) {
+            throw new ClientGenerationException(String.format(ERROR_CLIENT_TYPE_CLASH, name));
+        }
+        owners.put(name, owner);
     }
 
     private OperationModel operation(OperationDefinition operation, Map<String, FragmentDefinition> fragments,

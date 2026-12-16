@@ -57,6 +57,7 @@ public class ClientModelMapperTest {
                 node(id: ID!): Node
                 search(text: String!): SearchResult
                 type: String
+                ranked(filter: CountryResponse, order: RankedResponse, config: ConnectionConfig): String
             }
 
             type Mutation {
@@ -111,6 +112,18 @@ public class ClientModelMapperTest {
 
             input UnusedInput {
                 a: Int
+            }
+
+            input CountryResponse {
+                name: String
+            }
+
+            enum RankedResponse {
+                ASC
+            }
+
+            enum ConnectionConfig {
+                DEFAULT
             }
             """;
     private static final ClientModelMapper MAPPER = new ClientModelMapper(schema(SCHEMA));
@@ -347,6 +360,18 @@ public class ClientModelMapperTest {
                 {"query country($variables: ID!) { country(code: $variables) { name } }",
                         "Variable \"$variables\" of operation \"country\" can't be used, as the client function "
                                 + "already uses the name \"variables\". Rename the variable."},
+                {"query country { type } query Country { type }",
+                        "Operation \"Country\" can't be a client function, as its response type \"CountryResponse\" "
+                                + "is also the name of operation \"country\". Rename the operation."},
+                {"query country($filter: CountryResponse) { ranked(filter: $filter) }",
+                        "Operation \"country\" can't be a client function, as its response type \"CountryResponse\" "
+                                + "is also the name of input type \"CountryResponse\". Rename the operation."},
+                {"query ranked($order: RankedResponse) { ranked(order: $order) }",
+                        "Operation \"ranked\" can't be a client function, as its response type \"RankedResponse\" "
+                                + "is also the name of enum \"RankedResponse\". Rename the operation."},
+                {"query ranked($config: ConnectionConfig) { ranked(config: $config) }",
+                        "Schema type \"ConnectionConfig\" can't be used, as the client already has a type of that "
+                                + "name."},
                 {"subscription countryAdded { countryAdded { name } }",
                         "Subscription \"countryAdded\" is not supported yet."},
                 {"query node { node(id: \"1\") { ... on Country { name } } }",

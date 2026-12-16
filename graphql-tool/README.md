@@ -240,7 +240,7 @@ public function main() returns error? {
 - A response field under `@include` or `@skip` is optional, as the server may leave it out of the response.
 - Custom scalars become `anydata`.
 
-Every operation needs a name, which is used as the name of its remote function. An operation cannot be named `init`, as the client already has an `init` function. A variable cannot be named `$document` or `$variables`, as the remote function already uses these names.
+Every operation needs a name, which is used as the name of its remote function. An operation cannot be named `init`, as the client already has an `init` function. A variable cannot be named `$document` or `$variables`, as the remote function already uses these names. The response type of an operation is named after it (`country` gives `CountryResponse`), so it must not clash with another operation's response type or with a generated input type or enum.
 
 Not supported yet: subscriptions, and selecting the fields of a specific type of an interface or union (`... on User`).
 
