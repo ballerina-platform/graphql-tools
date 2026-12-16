@@ -51,16 +51,11 @@ public final class ClientEmitter {
     private static final String QUERY_METHOD = "query";
     private static final String MUTATE_METHOD = "mutate";
     private static final String DOCUMENT_ARGUMENT = "document";
-    private static final String VARIABLES = "variables";
-    private static final String VARIABLES_ARGUMENT = "variables";
-    private static final String NO_VARIABLES = "";
     private static final String PARAMETER_FORMAT = "%s %s";
-    private static final String OPTIONAL_PARAMETER_FORMAT = "%s %s = ()";
+    private static final String DEFAULTABLE_PARAMETER_FORMAT = "%s %s = %s";
+    private static final String NIL_DEFAULT = "()";
     private static final String VARIABLE_FORMAT = "\"%s\": %s";
     private static final String VARIABLES_FORMAT = "{%s}";
-    private static final String VARIABLES_MAP_FORMAT = "%n    map<anydata> variables = %s;";
-    private static final String SET_VARIABLE_FORMAT =
-            "%n    if %2$s !is () {%n        variables[\"%1$s\"] = %2$s;%n    }";
     private static final String LIST_SEPARATOR = ", ";
     // A backtick ends a template string and "${" starts an interpolation, so both are written as interpolations
     private static final Pattern TEMPLATE_SPECIAL_TEXT = Pattern.compile("`|\\$\\{");
@@ -93,49 +88,33 @@ public final class ClientEmitter {
                         .collect(Collectors.joining(LIST_SEPARATOR)),
                 RESPONSE_TYPE, operation.responseType().name(),
                 DOCUMENT, escapeTemplateText(operation.document()),
-                VARIABLES, variables(operation.parameters()),
                 METHOD, operation.kind() == OperationModel.Kind.MUTATION ? MUTATE_METHOD : QUERY_METHOD,
                 ARGUMENTS, String.join(LIST_SEPARATOR, arguments(operation.parameters()))));
     }
 
-    // An explicit null is a value in GraphQL and overrides a variable's default, so an optional variable is only
-    // sent when it is set
-    private static String variables(List<ParameterModel> parameters) {
-        if (parameters.stream().noneMatch(ClientEmitter::isOptional)) {
-            return NO_VARIABLES;
-        }
-        StringBuilder variables = new StringBuilder(String.format(VARIABLES_MAP_FORMAT,
-                variablesMap(parameters.stream().filter(parameter -> !isOptional(parameter)).toList())));
-        parameters.stream().filter(ClientEmitter::isOptional).forEach(parameter -> variables.append(
-                String.format(SET_VARIABLE_FORMAT, parameter.variableName(), parameter.name())));
-        return variables.toString();
-    }
-
+    // A variable's default value becomes the parameter default. A nullable variable without one defaults to (),
+    // which is sent as null
     private static String parameter(ParameterModel parameter) {
-        String format = isOptional(parameter) ? OPTIONAL_PARAMETER_FORMAT : PARAMETER_FORMAT;
-        return String.format(format, TypeEmitter.emit(parameter.type()), parameter.name());
-    }
-
-    private static boolean isOptional(ParameterModel parameter) {
-        return parameter.type().nullable();
+        String type = TypeEmitter.emit(parameter.type());
+        if (parameter.defaultValue() != null) {
+            return String.format(DEFAULTABLE_PARAMETER_FORMAT, type, parameter.name(), parameter.defaultValue());
+        }
+        if (parameter.type().nullable()) {
+            return String.format(DEFAULTABLE_PARAMETER_FORMAT, type, parameter.name(), NIL_DEFAULT);
+        }
+        return String.format(PARAMETER_FORMAT, type, parameter.name());
     }
 
     private static List<String> arguments(List<ParameterModel> parameters) {
         List<String> arguments = new ArrayList<>();
         arguments.add(DOCUMENT_ARGUMENT);
-        if (parameters.stream().anyMatch(ClientEmitter::isOptional)) {
-            arguments.add(VARIABLES_ARGUMENT);
-        } else if (!parameters.isEmpty()) {
-            arguments.add(variablesMap(parameters));
+        if (!parameters.isEmpty()) {
+            arguments.add(String.format(VARIABLES_FORMAT, parameters.stream()
+                    .map(parameter -> String.format(VARIABLE_FORMAT, parameter.variableName(), parameter.name()))
+                    .collect(Collectors.joining(LIST_SEPARATOR))));
         }
         arguments.add(HEADERS_ARGUMENT);
         return arguments;
-    }
-
-    private static String variablesMap(List<ParameterModel> parameters) {
-        return String.format(VARIABLES_FORMAT, parameters.stream()
-                .map(parameter -> String.format(VARIABLE_FORMAT, parameter.variableName(), parameter.name()))
-                .collect(Collectors.joining(LIST_SEPARATOR)));
     }
 
     private static String escapeTemplateText(String text) {

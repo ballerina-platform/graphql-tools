@@ -80,7 +80,7 @@ public final class ClientModelMapper {
     private static final ResponseTypeModel NO_SELECTION = null;
     private static final String NO_NAME = null;
     private static final boolean ALWAYS_SELECTED = false;
-    private static final boolean NULLABLE = true;
+    private static final String NO_DEFAULT_VALUE = null;
     private static final Set<String> CONDITIONAL_DIRECTIVES = Set.of("include", "skip");
     private static final String INIT_FUNCTION = "init";
     private static final String ERROR_UNNAMED_OPERATION =
@@ -88,8 +88,8 @@ public final class ClientModelMapper {
     private static final String ERROR_INIT_OPERATION = "Operation \"init\" can't be a client function, as the client "
             + "already has an init function. Rename the operation.";
     private static final String ERROR_DUPLICATE_OPERATION = "Operation \"%s\" is defined more than once.";
-    // The client function keeps the operation's document and variables in locals of these names
-    private static final Set<String> FUNCTION_LOCALS = Set.of("document", "variables");
+    // The client function keeps the operation's document in a local of this name
+    private static final Set<String> FUNCTION_LOCALS = Set.of("document");
     private static final String ERROR_RESERVED_VARIABLE = "Variable \"$%s\" of operation \"%s\" can't be used, as "
             + "the client function already uses the name \"%s\". Rename the variable.";
     // The types the connection_config.bal template writes to types.bal
@@ -120,7 +120,8 @@ public final class ClientModelMapper {
      * Builds the client model.
      * <p>
      * Each named query or mutation becomes a remote function. Its parameters are its variables, the required ones
-     * first. A nullable variable or one with a default value is optional. Its response is bound to a record named
+     * first. A variable's default value becomes the parameter default, and a nullable variable without one
+     * defaults to {@code ()}, which is sent as {@code null}. Its response is bound to a record named
      * after it, e.g. {@code country} gives {@code CountryResponse}. The fields of named fragments are added to the
      * records that spread them.
      *
@@ -207,13 +208,13 @@ public final class ClientModelMapper {
             }
             GraphQLType type = schemaType(variable.getType());
             addUsedTypes(type, usedTypes);
-            TypeModel parameterType = clientType(type);
             parameters.add(new ParameterModel(TypeMapper.escapeName(variable.getName()), variable.getName(),
-                    variable.getDefaultValue() == null ? parameterType : optional(parameterType)));
+                    clientType(type), variable.getDefaultValue() == null ? NO_DEFAULT_VALUE
+                    : DefinitionMapper.literal(variable.getDefaultValue())));
         }
         List<ParameterModel> ordered = Stream.concat(
-                parameters.stream().filter(parameter -> !parameter.type().nullable()),
-                parameters.stream().filter(parameter -> parameter.type().nullable())).toList();
+                parameters.stream().filter(ClientModelMapper::isRequired),
+                parameters.stream().filter(parameter -> !isRequired(parameter))).toList();
         ResponseTypeModel responseType = new ResponseTypeModel(responseTypeName(name),
                 fields(operation.getSelectionSet(), rootType, fragments, usedTypes));
         return new OperationModel(TypeMapper.escapeName(name), kind, document(operation, fragments), ordered,
@@ -335,9 +336,9 @@ public final class ClientModelMapper {
         return TypeMapper.map(type, Scalar.ID.getBallerinaType(), CUSTOM_SCALAR_TYPE);
     }
 
-    // A variable with a default value can be left out, and the server then uses the default
-    private static TypeModel optional(TypeModel type) {
-        return new TypeModel(type.kind(), type.name(), type.ofType(), NULLABLE, type.id());
+    // A parameter with a default value or a nullable type can be left out when calling the function
+    private static boolean isRequired(ParameterModel parameter) {
+        return parameter.defaultValue() == null && !parameter.type().nullable();
     }
 
     private static void addUsedTypes(GraphQLType type, Map<String, GraphQLNamedType> usedTypes) {

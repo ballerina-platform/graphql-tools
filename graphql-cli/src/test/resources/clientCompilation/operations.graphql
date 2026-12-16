@@ -25,6 +25,12 @@ query topTasks($limit: Int! = 5, $status: Status = ACTIVE) {
     }
 }
 
+query doneTasks($filter: TaskFilter = {status: DONE, titles: ["release"]}, $limit: Int = null) {
+    tasks(filter: $filter, limit: $limit) {
+        id
+    }
+}
+
 mutation addTask($input: TaskInput!) {
     addTask(input: $input) {
         ...taskFields

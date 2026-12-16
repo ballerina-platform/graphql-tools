@@ -106,27 +106,27 @@ public class ClientEmitterTest {
                 returns CountriesResponse|graphql:ClientError {
                 """), client);
         Assert.assertTrue(client.contains("""
-                        map<anydata> variables = {"code": code};
-                        if filter !is () {
-                            variables["filter"] = filter;
-                        }
-                        if 'type !is () {
-                            variables["type"] = 'type;
-                        }
-                        return self.graphqlClient->query(document, variables, headers = self.headers);
+                        return self.graphqlClient->query(document, {"code": code, "filter": filter, "type": 'type}, \
+                headers = self.headers);
                 """), client);
     }
 
-    @Test(description = "Test that optional variables are only sent when they are set")
-    public void testEmitOnlyOptionalVariables() throws ClientGenerationException, FormatterException {
-        String client = emit("query countries($filter: CountryFilter) { countries(filter: $filter) { name } }");
+    @Test(description = "Test that variable default values become parameter defaults and every variable is sent")
+    public void testEmitDefaultValues() throws ClientGenerationException, FormatterException {
+        String client = emit("""
+                query countries($type: String = "small", $filter: CountryFilter = {name: "LK"}, $code: ID! = "1") {
+                    countries(filter: $filter, type: $type) { name }
+                    country(code: $code) { name }
+                }
+                """);
 
         Assert.assertTrue(client.contains("""
-                        map<anydata> variables = {};
-                        if filter !is () {
-                            variables["filter"] = filter;
-                        }
-                        return self.graphqlClient->query(document, variables, headers = self.headers);
+                    remote isolated function countries(string? 'type = "small", \
+                CountryFilter? filter = {name: "LK"}, string code = "1") returns CountriesResponse|graphql:ClientError {
+                """), client);
+        Assert.assertTrue(client.contains("""
+                        return self.graphqlClient->query(document, {"type": 'type, "filter": filter, "code": code}, \
+                headers = self.headers);
                 """), client);
     }
 

@@ -25,7 +25,8 @@ import io.ballerina.graphql.generator.common.model.TypeModel;
  *
  * @param name         the Ballerina parameter name
  * @param variableName the GraphQL variable name, without the {@code $}
- * @param type         the parameter type; a nullable type makes the parameter optional
+ * @param type         the parameter type
+ * @param defaultValue the variable's default value as a Ballerina literal, e.g. {@code 10}; null if it has none
  */
-public record ParameterModel(String name, String variableName, TypeModel type) {
+public record ParameterModel(String name, String variableName, TypeModel type, String defaultValue) {
 }

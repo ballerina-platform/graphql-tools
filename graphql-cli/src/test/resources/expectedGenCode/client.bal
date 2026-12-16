@@ -30,11 +30,7 @@ public isolated client class GraphqlClient {
     }
   }
 }`;
-        map<anydata> variables = {};
-        if filter !is () {
-            variables["filter"] = filter;
-        }
-        return self.graphqlClient->query(document, variables, headers = self.headers);
+        return self.graphqlClient->query(document, {"filter": filter}, headers = self.headers);
     }
 
     remote isolated function combinedQuery(string code, CountryFilterInput? filter = ()) returns CombinedQueryResponse|graphql:ClientError {
@@ -53,11 +49,7 @@ public isolated client class GraphqlClient {
     }
   }
 }`;
-        map<anydata> variables = {"code": code};
-        if filter !is () {
-            variables["filter"] = filter;
-        }
-        return self.graphqlClient->query(document, variables, headers = self.headers);
+        return self.graphqlClient->query(document, {"code": code, "filter": filter}, headers = self.headers);
     }
 
     remote isolated function neighbouringCountries() returns NeighbouringCountriesResponse|graphql:ClientError {

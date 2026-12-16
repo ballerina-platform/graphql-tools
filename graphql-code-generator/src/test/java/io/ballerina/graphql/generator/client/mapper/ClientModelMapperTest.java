@@ -47,6 +47,7 @@ public class ClientModelMapperTest {
     private static final boolean ID = true;
     private static final boolean OPTIONAL = true;
     private static final String CLIENT_NAME = "GraphqlClient";
+    private static final String NO_DEFAULT_VALUE = null;
 
     private static final String SCHEMA = """
             scalar DateTime
@@ -145,7 +146,8 @@ public class ClientModelMapperTest {
                     capital
                   }
                 }""",
-                List.of(new ParameterModel("code", "code", TypeModel.named("string", NON_NULL, ID))),
+                List.of(new ParameterModel("code", "code", TypeModel.named("string", NON_NULL, ID),
+                        NO_DEFAULT_VALUE)),
                 new ResponseTypeModel("CountryResponse", List.of(
                         new ResponseFieldModel("country", TypeModel.named("Country", NULLABLE),
                                 new ResponseTypeModel(null, List.of(
@@ -165,7 +167,8 @@ public class ClientModelMapperTest {
                 """);
         Assert.assertEquals(operation.kind(), OperationModel.Kind.MUTATION);
         Assert.assertEquals(operation.parameters(),
-                List.of(new ParameterModel("input", "input", TypeModel.named("CountryInput", NON_NULL))));
+                List.of(new ParameterModel("input", "input", TypeModel.named("CountryInput", NON_NULL),
+                        NO_DEFAULT_VALUE)));
         Assert.assertEquals(operation.responseType().name(), "AddCountryResponse");
     }
 
@@ -185,11 +188,11 @@ public class ClientModelMapperTest {
                 List.of("code", "ids", "filter", "first"));
     }
 
-    @Test(description = "Test that a variable with a default value is optional, even if its type is non-null")
+    @Test(description = "Test that a variable's default value becomes the parameter default and keeps its type")
     public void testVariableWithDefaultValue() throws ClientGenerationException {
         OperationModel operation = operation("""
-                query countries($code: ID!, $first: Int! = 10) {
-                    countries(first: $first) {
+                query countries($first: Int! = 10, $code: ID!, $filter: CountryFilter = {name: "LK"}) {
+                    countries(filter: $filter, first: $first) {
                         name
                     }
                     country(code: $code) {
@@ -198,8 +201,10 @@ public class ClientModelMapperTest {
                 }
                 """);
         Assert.assertEquals(operation.parameters(), List.of(
-                new ParameterModel("code", "code", TypeModel.named("string", NON_NULL, ID)),
-                new ParameterModel("first", "first", TypeModel.named("int", NULLABLE))));
+                new ParameterModel("code", "code", TypeModel.named("string", NON_NULL, ID), NO_DEFAULT_VALUE),
+                new ParameterModel("first", "first", TypeModel.named("int", NON_NULL), "10"),
+                new ParameterModel("filter", "filter", TypeModel.named("CountryFilter", NULLABLE),
+                        "{name: \"LK\"}")));
     }
 
     @Test(description = "Test mapping nested selections, aliases, __typename and custom scalars")
@@ -357,9 +362,6 @@ public class ClientModelMapperTest {
                 {"query country($document: ID!) { country(code: $document) { name } }",
                         "Variable \"$document\" of operation \"country\" can't be used, as the client function "
                                 + "already uses the name \"document\". Rename the variable."},
-                {"query country($variables: ID!) { country(code: $variables) { name } }",
-                        "Variable \"$variables\" of operation \"country\" can't be used, as the client function "
-                                + "already uses the name \"variables\". Rename the variable."},
                 {"query country { type } query Country { type }",
                         "Operation \"Country\" can't be a client function, as its response type \"CountryResponse\" "
                                 + "is also the name of operation \"country\". Rename the operation."},
