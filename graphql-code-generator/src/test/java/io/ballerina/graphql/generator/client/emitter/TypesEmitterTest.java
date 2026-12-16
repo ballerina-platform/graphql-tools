@@ -39,7 +39,7 @@ import java.util.List;
 public class TypesEmitterTest {
 
     private static final String CLIENT_NAME = "GraphqlClient";
-    private static final String LAST_CONNECTION_CONFIG_LINE = "public const CHUNKING_NEVER = \"NEVER\";\n";
+    private static final String LAST_CONNECTION_CONFIG_LINE = "    map<string|string[]> headers?;\n|};\n";
     private static final ClientModelMapper MAPPER = new ClientModelMapper(UnExecutableSchemaGenerator
             .makeUnExecutableSchema(new SchemaParser().parse("""
                     type Query {
@@ -90,15 +90,17 @@ public class TypesEmitterTest {
                 resource("clientGen/types/types.bal"));
     }
 
-    @Test(description = "Test that the connection config has the headers sent with each request")
-    public void testEmitHeadersField() throws ClientGenerationException, FormatterException {
+    @Test(description = "Test that the connection config reuses the graphql client configuration and adds the "
+            + "headers sent with each request")
+    public void testEmitConnectionConfig() throws ClientGenerationException, FormatterException {
         String types = emit("query country { country(code: \"LK\") { name } }");
 
         Assert.assertTrue(types.contains("""
                 public type ConnectionConfig record {|
+                    *graphql:ClientConfiguration;
                     # Headers sent with every request, such as an `Authorization` header or an API key
                     map<string|string[]> headers?;
-                    # Configurations related to HTTP/1.x protocol
+                |};
                 """), types);
     }
 

@@ -90,9 +90,8 @@ public final class ClientModelMapper {
     private static final String ERROR_DUPLICATE_OPERATION = "Operation \"%s\" is defined more than once.";
     // A prefix that a user is unlikely to use for their own constants
     private static final String DOCUMENT_NAME_PREFIX = "BAL_GEN_";
-    // The types the connection_config.bal template writes to types.bal
-    private static final Set<String> CLIENT_TYPES = Set.of("ConnectionConfig", "ClientHttp1Settings", "KeepAlive",
-            "Chunking", "ProxyConfig");
+    // The type the connection_config.bal template writes to types.bal
+    private static final String CONNECTION_CONFIG_TYPE = "ConnectionConfig";
     private static final String ERROR_CLIENT_TYPE_CLASH =
             "Schema type \"%s\" can't be used, as the client already has a type of that name.";
     private static final String ERROR_RESPONSE_TYPE_CLASH = "Operation \"%s\" can't be a client function, as its "
@@ -172,7 +171,7 @@ public final class ClientModelMapper {
 
     private static void addSchemaType(Map<String, String> owners, String name, String owner)
             throws ClientGenerationException {
-        if (CLIENT_TYPES.contains(name)) {
+        if (CONNECTION_CONFIG_TYPE.equals(name)) {
             throw new ClientGenerationException(String.format(ERROR_CLIENT_TYPE_CLASH, name));
         }
         owners.put(name, owner);

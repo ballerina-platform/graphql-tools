@@ -27,10 +27,6 @@ public isolated client class GraphqlClient {
 }
 
 isolated function toClientConfiguration(ConnectionConfig config) returns graphql:ClientConfiguration {
-    var {http1Settings, headers: _, ...otherSettings} = config;
-    graphql:ClientConfiguration clientConfig = {...otherSettings};
-    if http1Settings is ClientHttp1Settings {
-        clientConfig.http1Settings = {...http1Settings};
-    }
+    var {headers: _, ...clientConfig} = config;
     return clientConfig;
 }

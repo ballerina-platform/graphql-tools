@@ -88,7 +88,7 @@ public class ClientEmitterTest {
                         return self.graphqlClient->query(BAL_GEN_country, {"code": code}, headers = self.headers);
                 """), client);
         Assert.assertTrue(client.contains("""
-                    var {http1Settings, headers: _, ...otherSettings} = config;
+                    var {headers: _, ...clientConfig} = config;
                 """), client);
     }
 
