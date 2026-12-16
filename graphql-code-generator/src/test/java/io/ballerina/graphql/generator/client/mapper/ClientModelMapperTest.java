@@ -172,6 +172,23 @@ public class ClientModelMapperTest {
                 List.of("code", "ids", "filter", "first"));
     }
 
+    @Test(description = "Test that a variable with a default value is optional, even if its type is non-null")
+    public void testVariableWithDefaultValue() throws ClientGenerationException {
+        OperationModel operation = operation("""
+                query countries($code: ID!, $first: Int! = 10) {
+                    countries(first: $first) {
+                        name
+                    }
+                    country(code: $code) {
+                        name
+                    }
+                }
+                """);
+        Assert.assertEquals(operation.parameters(), List.of(
+                new ParameterModel("code", "code", TypeModel.named("string", NON_NULL, ID)),
+                new ParameterModel("first", "first", TypeModel.named("int", NULLABLE))));
+    }
+
     @Test(description = "Test mapping nested selections, aliases, __typename and custom scalars")
     public void testResponseFields() throws ClientGenerationException {
         OperationModel operation = operation("""
@@ -327,6 +344,9 @@ public class ClientModelMapperTest {
                 {"query country($document: ID!) { country(code: $document) { name } }",
                         "Variable \"$document\" of operation \"country\" can't be used, as the client function "
                                 + "already uses the name \"document\". Rename the variable."},
+                {"query country($variables: ID!) { country(code: $variables) { name } }",
+                        "Variable \"$variables\" of operation \"country\" can't be used, as the client function "
+                                + "already uses the name \"variables\". Rename the variable."},
                 {"subscription countryAdded { countryAdded { name } }",
                         "Subscription \"countryAdded\" is not supported yet."},
                 {"query node { node(id: \"1\") { ... on Country { name } } }",

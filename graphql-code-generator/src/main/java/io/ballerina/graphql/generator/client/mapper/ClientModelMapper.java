@@ -80,6 +80,7 @@ public final class ClientModelMapper {
     private static final ResponseTypeModel NO_SELECTION = null;
     private static final String NO_NAME = null;
     private static final boolean ALWAYS_SELECTED = false;
+    private static final boolean NULLABLE = true;
     private static final Set<String> CONDITIONAL_DIRECTIVES = Set.of("include", "skip");
     private static final String INIT_FUNCTION = "init";
     private static final String ERROR_UNNAMED_OPERATION =
@@ -87,8 +88,8 @@ public final class ClientModelMapper {
     private static final String ERROR_INIT_OPERATION = "Operation \"init\" can't be a client function, as the client "
             + "already has an init function. Rename the operation.";
     private static final String ERROR_DUPLICATE_OPERATION = "Operation \"%s\" is defined more than once.";
-    // The client function keeps the operation's document in a local of this name
-    private static final String DOCUMENT_LOCAL = "document";
+    // The client function keeps the operation's document and variables in locals of these names
+    private static final Set<String> FUNCTION_LOCALS = Set.of("document", "variables");
     private static final String ERROR_RESERVED_VARIABLE = "Variable \"$%s\" of operation \"%s\" can't be used, as "
             + "the client function already uses the name \"%s\". Rename the variable.";
     private static final String ERROR_SUBSCRIPTION = "Subscription \"%s\" is not supported yet.";
@@ -109,8 +110,9 @@ public final class ClientModelMapper {
      * Builds the client model.
      * <p>
      * Each named query or mutation becomes a remote function. Its parameters are its variables, the required ones
-     * first, and its response is bound to a record named after it, e.g. {@code country} gives
-     * {@code CountryResponse}. The fields of named fragments are added to the records that spread them.
+     * first. A nullable variable or one with a default value is optional. Its response is bound to a record named
+     * after it, e.g. {@code country} gives {@code CountryResponse}. The fields of named fragments are added to the
+     * records that spread them.
      *
      * @param clientName the name of the generated client class
      * @param documents  the parsed query documents
@@ -159,14 +161,15 @@ public final class ClientModelMapper {
         }
         List<ParameterModel> parameters = new ArrayList<>();
         for (VariableDefinition variable : operation.getVariableDefinitions()) {
-            if (variable.getName().equals(DOCUMENT_LOCAL)) {
+            if (FUNCTION_LOCALS.contains(variable.getName())) {
                 throw new ClientGenerationException(String.format(ERROR_RESERVED_VARIABLE, variable.getName(),
-                        name, DOCUMENT_LOCAL));
+                        name, variable.getName()));
             }
             GraphQLType type = schemaType(variable.getType());
             addUsedTypes(type, usedTypes);
+            TypeModel parameterType = clientType(type);
             parameters.add(new ParameterModel(TypeMapper.escapeName(variable.getName()), variable.getName(),
-                    clientType(type)));
+                    variable.getDefaultValue() == null ? parameterType : optional(parameterType)));
         }
         List<ParameterModel> ordered = Stream.concat(
                 parameters.stream().filter(parameter -> !parameter.type().nullable()),
@@ -290,6 +293,11 @@ public final class ClientModelMapper {
 
     private static TypeModel clientType(GraphQLType type) {
         return TypeMapper.map(type, Scalar.ID.getBallerinaType(), CUSTOM_SCALAR_TYPE);
+    }
+
+    // A variable with a default value can be left out, and the server then uses the default
+    private static TypeModel optional(TypeModel type) {
+        return new TypeModel(type.kind(), type.name(), type.ofType(), NULLABLE, type.id());
     }
 
     private static void addUsedTypes(GraphQLType type, Map<String, GraphQLNamedType> usedTypes) {

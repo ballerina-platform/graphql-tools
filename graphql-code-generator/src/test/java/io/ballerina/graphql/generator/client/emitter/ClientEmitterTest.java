@@ -106,8 +106,27 @@ public class ClientEmitterTest {
                 returns CountriesResponse|graphql:ClientError {
                 """), client);
         Assert.assertTrue(client.contains("""
-                        return self.graphqlClient->query(document, {"code": code, "filter": filter, "type": 'type}, \
-                headers = self.headers);
+                        map<anydata> variables = {"code": code};
+                        if filter !is () {
+                            variables["filter"] = filter;
+                        }
+                        if 'type !is () {
+                            variables["type"] = 'type;
+                        }
+                        return self.graphqlClient->query(document, variables, headers = self.headers);
+                """), client);
+    }
+
+    @Test(description = "Test that optional variables are only sent when they are set")
+    public void testEmitOnlyOptionalVariables() throws ClientGenerationException, FormatterException {
+        String client = emit("query countries($filter: CountryFilter) { countries(filter: $filter) { name } }");
+
+        Assert.assertTrue(client.contains("""
+                        map<anydata> variables = {};
+                        if filter !is () {
+                            variables["filter"] = filter;
+                        }
+                        return self.graphqlClient->query(document, variables, headers = self.headers);
                 """), client);
     }
 

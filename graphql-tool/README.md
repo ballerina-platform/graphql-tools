@@ -236,11 +236,11 @@ public function main() returns error? {
 ### Generated types
 
 - GraphQL enums become Ballerina enums.
-- An input field that is nullable or has a default value is optional. It is only sent when it is set, so the server applies its own default.
+- An input field or operation variable that is nullable or has a default value is optional. It is only sent when it is set, so the server applies its own default.
 - A response field under `@include` or `@skip` is optional, as the server may leave it out of the response.
 - Custom scalars become `anydata`.
 
-Every operation needs a name, which is used as the name of its remote function. An operation cannot be named `init`, as the client already has an `init` function.
+Every operation needs a name, which is used as the name of its remote function. An operation cannot be named `init`, as the client already has an `init` function. A variable cannot be named `$document` or `$variables`, as the remote function already uses these names.
 
 Not supported yet: subscriptions, and selecting the fields of a specific type of an interface or union (`... on User`).
 
