@@ -139,7 +139,7 @@ public class ClientModelMapperTest {
                     }
                 }
                 """);
-        Assert.assertEquals(operation, new OperationModel("country", OperationModel.Kind.QUERY, """
+        Assert.assertEquals(operation, new OperationModel("country", OperationModel.Kind.QUERY, "BAL_GEN_country", """
                 query country($code: ID!) {
                   country(code: $code) {
                     name
@@ -359,9 +359,6 @@ public class ClientModelMapperTest {
                 {"query init { type }", "Operation \"init\" can't be a client function, as the client already has "
                         + "an init function. Rename the operation."},
                 {"query type { type } query type { type }", "Operation \"type\" is defined more than once."},
-                {"query country($document: ID!) { country(code: $document) { name } }",
-                        "Variable \"$document\" of operation \"country\" can't be used, as the client function "
-                                + "already uses the name \"document\". Rename the variable."},
                 {"query country { type } query Country { type }",
                         "Operation \"Country\" can't be a client function, as its response type \"CountryResponse\" "
                                 + "is also the name of operation \"country\". Rename the operation."},

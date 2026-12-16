@@ -99,7 +99,7 @@ public class GraphqlCmdTest extends GraphqlTest {
         try {
             graphqlCmd.execute();
             String output = readOutput(true);
-            for (String fileName : List.of("client.bal", "types.bal", "config.bal")) {
+            for (String fileName : List.of("client.bal", "documents.bal", "types.bal", "config.bal")) {
                 Assert.assertEquals(readContentWithFormat(this.tmpDir.resolve(fileName)),
                         readContentWithFormat(resourceDir.resolve(Paths.get("expectedGenCode", fileName))), fileName);
             }
@@ -109,8 +109,9 @@ public class GraphqlCmdTest extends GraphqlTest {
             Assert.assertNotEquals(messageLine, -1, output);
             Assert.assertTrue(lines.get(messageLine + 1).startsWith("-- ")
                     && lines.get(messageLine + 1).endsWith("client.bal"), output);
-            Assert.assertTrue(lines.get(messageLine + 2).endsWith("types.bal"), output);
-            Assert.assertTrue(lines.get(messageLine + 3).endsWith("config.bal"), output);
+            Assert.assertTrue(lines.get(messageLine + 2).endsWith("documents.bal"), output);
+            Assert.assertTrue(lines.get(messageLine + 3).endsWith("types.bal"), output);
+            Assert.assertTrue(lines.get(messageLine + 4).endsWith("config.bal"), output);
             Assert.assertEquals(exitCaptor.getExitCode(), 0, "Successful execution should exit with code 0");
         } catch (BLauncherException | IOException e) {
             Assert.fail(e.getMessage());

@@ -25,6 +25,7 @@ import io.ballerina.graphql.generator.GraphqlProject;
 import io.ballerina.graphql.generator.client.GraphqlClientProject;
 import io.ballerina.graphql.generator.client.emitter.ClientEmitter;
 import io.ballerina.graphql.generator.client.emitter.ConfigEmitter;
+import io.ballerina.graphql.generator.client.emitter.DocumentsEmitter;
 import io.ballerina.graphql.generator.client.emitter.TypesEmitter;
 import io.ballerina.graphql.generator.client.exception.ClientCodeGenerationException;
 import io.ballerina.graphql.generator.client.exception.ClientGenerationException;
@@ -43,11 +44,12 @@ import java.util.function.Function;
 
 /**
  * Generates a Ballerina client from a GraphQL schema and the query documents run against it: the
- * {@code client.bal}, {@code types.bal} and {@code config.bal} files.
+ * {@code client.bal}, {@code documents.bal}, {@code types.bal} and {@code config.bal} files.
  */
 public class ClientCodeGenerator extends CodeGenerator {
 
     public static final String CLIENT_FILE_NAME = "client.bal";
+    public static final String DOCUMENTS_FILE_NAME = "documents.bal";
     public static final String TYPES_FILE_NAME = "types.bal";
     public static final String CONFIG_FILE_NAME = "config.bal";
     private static final String CLIENT_NAME = "GraphqlClient";
@@ -77,6 +79,8 @@ public class ClientCodeGenerator extends CodeGenerator {
                 .map(CLIENT_NAME, documents(project.getDocuments()));
         return List.of(
                 source(project, GeneratedFile.GenFileType.GEN_SRC, CLIENT_FILE_NAME, model, ClientEmitter::emit),
+                source(project, GeneratedFile.GenFileType.GEN_SRC, DOCUMENTS_FILE_NAME, model,
+                        DocumentsEmitter::emit),
                 source(project, GeneratedFile.GenFileType.MODEL_SRC, TYPES_FILE_NAME, model, TypesEmitter::emit),
                 source(project, GeneratedFile.GenFileType.CONFIG_SRC, CONFIG_FILE_NAME, model, ConfigEmitter::emit));
     }

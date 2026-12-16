@@ -85,7 +85,7 @@ public class ClientEmitterTest {
                     }
                 """), client);
         Assert.assertTrue(client.contains("""
-                        return self.graphqlClient->query(document, {"code": code}, headers = self.headers);
+                        return self.graphqlClient->query(BAL_GEN_country, {"code": code}, headers = self.headers);
                 """), client);
         Assert.assertTrue(client.contains("""
                     var {http1Settings, headers: _, ...otherSettings} = config;
@@ -106,8 +106,8 @@ public class ClientEmitterTest {
                 returns CountriesResponse|graphql:ClientError {
                 """), client);
         Assert.assertTrue(client.contains("""
-                        return self.graphqlClient->query(document, {"code": code, "filter": filter, "type": 'type}, \
-                headers = self.headers);
+                        return self.graphqlClient->query(BAL_GEN_countries, \
+                {"code": code, "filter": filter, "type": 'type}, headers = self.headers);
                 """), client);
     }
 
@@ -125,8 +125,8 @@ public class ClientEmitterTest {
                 CountryFilter? filter = {name: "LK"}, string code = "1") returns CountriesResponse|graphql:ClientError {
                 """), client);
         Assert.assertTrue(client.contains("""
-                        return self.graphqlClient->query(document, {"type": 'type, "filter": filter, "code": code}, \
-                headers = self.headers);
+                        return self.graphqlClient->query(BAL_GEN_countries, \
+                {"type": 'type, "filter": filter, "code": code}, headers = self.headers);
                 """), client);
     }
 
@@ -136,22 +136,19 @@ public class ClientEmitterTest {
 
         Assert.assertTrue(client.contains("""
                     remote isolated function countries() returns CountriesResponse|graphql:ClientError {
-                        string document = string `query countries {
-                  countries {
-                    name
-                  }
-                }`;
-                        return self.graphqlClient->query(document, headers = self.headers);
+                        return self.graphqlClient->query(BAL_GEN_countries, headers = self.headers);
                     }
                 """), client);
     }
 
-    @Test(description = "Test that backticks and interpolations in the document are escaped")
-    public void testEmitEscapedDocument() throws ClientGenerationException, FormatterException {
-        String client = emit("query country { country(code: \"a`b${c}\") { name } }");
+    @Test(description = "Test that a variable named like a former local of the function needs no renaming")
+    public void testEmitVariableNamedDocument() throws ClientGenerationException, FormatterException {
+        String client = emit("query country($document: ID!) { country(code: $document) { name } }");
 
         Assert.assertTrue(client.contains("""
-                  country(code: "a${"`"}b${"${"}c}") {
+                    remote isolated function country(string document) returns CountryResponse|graphql:ClientError {
+                        return self.graphqlClient->query(BAL_GEN_country, {"document": document}, \
+                headers = self.headers);
                 """), client);
     }
 

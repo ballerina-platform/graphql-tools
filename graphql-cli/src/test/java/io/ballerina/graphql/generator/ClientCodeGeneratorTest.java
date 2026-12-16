@@ -35,15 +35,17 @@ import java.util.List;
  */
 public class ClientCodeGeneratorTest extends GraphqlTest {
 
-    @Test(description = "Test that the client generator returns the client, types and config files")
+    @Test(description = "Test that the client generator returns the client, documents, types and config files")
     public void testGenerateBalSources() throws Exception {
         List<GeneratedFile> files = generate("graphql.config.yaml");
 
-        Assert.assertEquals(files.size(), 3);
+        Assert.assertEquals(files.size(), 4);
         assertFile(files.get(0), ClientCodeGenerator.CLIENT_FILE_NAME, GenFileType.GEN_SRC);
-        assertFile(files.get(1), ClientCodeGenerator.TYPES_FILE_NAME, GenFileType.MODEL_SRC);
-        assertFile(files.get(2), ClientCodeGenerator.CONFIG_FILE_NAME, GenFileType.CONFIG_SRC);
-        Assert.assertTrue(files.get(2).getContent().contains("configurable string serviceUrl = ?;"));
+        assertFile(files.get(1), ClientCodeGenerator.DOCUMENTS_FILE_NAME, GenFileType.GEN_SRC);
+        assertFile(files.get(2), ClientCodeGenerator.TYPES_FILE_NAME, GenFileType.MODEL_SRC);
+        assertFile(files.get(3), ClientCodeGenerator.CONFIG_FILE_NAME, GenFileType.CONFIG_SRC);
+        Assert.assertTrue(files.get(1).getContent().startsWith("const BAL_GEN_"));
+        Assert.assertTrue(files.get(3).getContent().contains("configurable string serviceUrl = ?;"));
     }
 
     private List<GeneratedFile> generate(String configFile) throws Exception {

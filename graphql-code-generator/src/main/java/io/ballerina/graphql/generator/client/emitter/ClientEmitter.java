@@ -27,8 +27,6 @@ import io.ballerina.graphql.generator.common.emitter.TypeEmitter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -44,22 +42,17 @@ public final class ClientEmitter {
     private static final String FUNCTIONS = "functions";
     private static final String PARAMETERS = "parameters";
     private static final String RESPONSE_TYPE = "responseType";
-    private static final String DOCUMENT = "document";
     private static final String METHOD = "method";
     private static final String ARGUMENTS = "arguments";
     private static final String HEADERS_ARGUMENT = "headers = self.headers";
     private static final String QUERY_METHOD = "query";
     private static final String MUTATE_METHOD = "mutate";
-    private static final String DOCUMENT_ARGUMENT = "document";
     private static final String PARAMETER_FORMAT = "%s %s";
     private static final String DEFAULTABLE_PARAMETER_FORMAT = "%s %s = %s";
     private static final String NIL_DEFAULT = "()";
     private static final String VARIABLE_FORMAT = "\"%s\": %s";
     private static final String VARIABLES_FORMAT = "{%s}";
     private static final String LIST_SEPARATOR = ", ";
-    // A backtick ends a template string and "${" starts an interpolation, so both are written as interpolations
-    private static final Pattern TEMPLATE_SPECIAL_TEXT = Pattern.compile("`|\\$\\{");
-    private static final String ESCAPED_TEMPLATE_TEXT_FORMAT = "${\"%s\"}";
     private static final String NEW_LINE = System.lineSeparator();
     private static final String BLANK_LINE = NEW_LINE + NEW_LINE;
 
@@ -87,9 +80,8 @@ public final class ClientEmitter {
                         .map(ClientEmitter::parameter)
                         .collect(Collectors.joining(LIST_SEPARATOR)),
                 RESPONSE_TYPE, operation.responseType().name(),
-                DOCUMENT, escapeTemplateText(operation.document()),
                 METHOD, operation.kind() == OperationModel.Kind.MUTATION ? MUTATE_METHOD : QUERY_METHOD,
-                ARGUMENTS, String.join(LIST_SEPARATOR, arguments(operation.parameters()))));
+                ARGUMENTS, String.join(LIST_SEPARATOR, arguments(operation))));
     }
 
     // A variable's default value becomes the parameter default. A nullable variable without one defaults to (),
@@ -105,9 +97,10 @@ public final class ClientEmitter {
         return String.format(PARAMETER_FORMAT, type, parameter.name());
     }
 
-    private static List<String> arguments(List<ParameterModel> parameters) {
+    private static List<String> arguments(OperationModel operation) {
+        List<ParameterModel> parameters = operation.parameters();
         List<String> arguments = new ArrayList<>();
-        arguments.add(DOCUMENT_ARGUMENT);
+        arguments.add(operation.documentName());
         if (!parameters.isEmpty()) {
             arguments.add(String.format(VARIABLES_FORMAT, parameters.stream()
                     .map(parameter -> String.format(VARIABLE_FORMAT, parameter.variableName(), parameter.name()))
@@ -115,10 +108,5 @@ public final class ClientEmitter {
         }
         arguments.add(HEADERS_ARGUMENT);
         return arguments;
-    }
-
-    private static String escapeTemplateText(String text) {
-        return TEMPLATE_SPECIAL_TEXT.matcher(text).replaceAll(match ->
-                Matcher.quoteReplacement(String.format(ESCAPED_TEMPLATE_TEXT_FORMAT, match.group())));
     }
 }

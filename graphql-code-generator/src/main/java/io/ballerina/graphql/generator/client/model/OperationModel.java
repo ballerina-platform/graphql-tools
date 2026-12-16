@@ -25,12 +25,13 @@ import java.util.List;
  *
  * @param name         the function name
  * @param kind         whether the operation is a query or a mutation
+ * @param documentName the name of the constant that holds the document, e.g. {@code BAL_GEN_country}
  * @param document     the operation text sent to the GraphQL server
  * @param parameters   the function parameters, one for each operation variable
  * @param responseType the record the response is bound to
  */
-public record OperationModel(String name, Kind kind, String document, List<ParameterModel> parameters,
-                             ResponseTypeModel responseType) {
+public record OperationModel(String name, Kind kind, String documentName, String document,
+                             List<ParameterModel> parameters, ResponseTypeModel responseType) {
 
     /**
      * The kinds of operation.

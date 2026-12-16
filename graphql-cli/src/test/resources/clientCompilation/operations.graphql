@@ -31,6 +31,18 @@ query doneTasks($filter: TaskFilter = {status: DONE, titles: ["release"]}, $limi
     }
 }
 
+query taskByDocument($document: ID!) {
+    task(id: $document) {
+        title
+    }
+}
+
+query quotedTask {
+    task(id: "a\"b\\c`d${e}") {
+        title
+    }
+}
+
 mutation addTask($input: TaskInput!) {
     addTask(input: $input) {
         ...taskFields

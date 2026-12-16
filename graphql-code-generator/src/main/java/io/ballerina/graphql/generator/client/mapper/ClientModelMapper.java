@@ -88,10 +88,8 @@ public final class ClientModelMapper {
     private static final String ERROR_INIT_OPERATION = "Operation \"init\" can't be a client function, as the client "
             + "already has an init function. Rename the operation.";
     private static final String ERROR_DUPLICATE_OPERATION = "Operation \"%s\" is defined more than once.";
-    // The client function keeps the operation's document in a local of this name
-    private static final Set<String> FUNCTION_LOCALS = Set.of("document");
-    private static final String ERROR_RESERVED_VARIABLE = "Variable \"$%s\" of operation \"%s\" can't be used, as "
-            + "the client function already uses the name \"%s\". Rename the variable.";
+    // A prefix that a user is unlikely to use for their own constants
+    private static final String DOCUMENT_NAME_PREFIX = "BAL_GEN_";
     // The types the connection_config.bal template writes to types.bal
     private static final Set<String> CLIENT_TYPES = Set.of("ConnectionConfig", "ClientHttp1Settings", "KeepAlive",
             "Chunking", "ProxyConfig");
@@ -202,10 +200,6 @@ public final class ClientModelMapper {
         }
         List<ParameterModel> parameters = new ArrayList<>();
         for (VariableDefinition variable : operation.getVariableDefinitions()) {
-            if (FUNCTION_LOCALS.contains(variable.getName())) {
-                throw new ClientGenerationException(String.format(ERROR_RESERVED_VARIABLE, variable.getName(),
-                        name, variable.getName()));
-            }
             GraphQLType type = schemaType(variable.getType());
             addUsedTypes(type, usedTypes);
             parameters.add(new ParameterModel(TypeMapper.escapeName(variable.getName()), variable.getName(),
@@ -217,8 +211,8 @@ public final class ClientModelMapper {
                 parameters.stream().filter(parameter -> !isRequired(parameter))).toList();
         ResponseTypeModel responseType = new ResponseTypeModel(responseTypeName(name),
                 fields(operation.getSelectionSet(), rootType, fragments, usedTypes));
-        return new OperationModel(TypeMapper.escapeName(name), kind, document(operation, fragments), ordered,
-                responseType);
+        return new OperationModel(TypeMapper.escapeName(name), kind, DOCUMENT_NAME_PREFIX + name,
+                document(operation, fragments), ordered, responseType);
     }
 
     private List<ResponseFieldModel> fields(SelectionSet selectionSet, GraphQLFieldsContainer parent,

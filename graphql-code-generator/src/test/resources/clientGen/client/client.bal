@@ -10,21 +10,11 @@ public isolated client class GraphqlClient {
     }
 
     remote isolated function country(string code) returns CountryResponse|graphql:ClientError {
-        string document = string `query country($code: ID!) {
-  country(code: $code) {
-    name
-  }
-}`;
-        return self.graphqlClient->query(document, {"code": code}, headers = self.headers);
+        return self.graphqlClient->query(BAL_GEN_country, {"code": code}, headers = self.headers);
     }
 
     remote isolated function addCountry(string name) returns AddCountryResponse|graphql:ClientError {
-        string document = string `mutation addCountry($name: String!) {
-  addCountry(name: $name) {
-    code
-  }
-}`;
-        return self.graphqlClient->mutate(document, {"name": name}, headers = self.headers);
+        return self.graphqlClient->mutate(BAL_GEN_addCountry, {"name": name}, headers = self.headers);
     }
 }
 
