@@ -37,6 +37,12 @@ query taskByDocument($document: ID!) {
     }
 }
 
+query titledTasks($title: String! = "say \"hi\" from C:\\tasks") {
+    tasks(filter: {titles: [$title]}) {
+        id
+    }
+}
+
 query quotedTask {
     task(id: "a\"b\\c`d${e}") {
         title

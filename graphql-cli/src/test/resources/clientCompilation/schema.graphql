@@ -48,4 +48,5 @@ input TaskInput {
     title: String!
     status: Status = ACTIVE
     tags: [String!]
+    note: String = "say \"hi\" from C:\\tasks"
 }

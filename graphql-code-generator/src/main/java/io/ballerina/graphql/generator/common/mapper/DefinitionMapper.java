@@ -30,6 +30,7 @@ import graphql.schema.GraphQLEnumType;
 import graphql.schema.GraphQLEnumValueDefinition;
 import graphql.schema.GraphQLInputObjectField;
 import graphql.schema.GraphQLInputObjectType;
+import io.ballerina.graphql.generator.common.emitter.StringLiteral;
 import io.ballerina.graphql.generator.common.model.EnumModel;
 import io.ballerina.graphql.generator.common.model.EnumValueModel;
 import io.ballerina.graphql.generator.common.model.FieldModel;
@@ -45,7 +46,6 @@ import java.util.stream.Collectors;
 public final class DefinitionMapper {
 
     private static final String NIL_LITERAL = "()";
-    private static final String STRING_LITERAL_FORMAT = "\"%s\"";
     private static final String MAPPING_FIELD_FORMAT = "%s: %s";
     private static final String VALUE_SEPARATOR = ", ";
     private static final String LIST_START = "[";
@@ -96,7 +96,7 @@ public final class DefinitionMapper {
             return floatValue.getValue().toString();
         }
         if (value instanceof StringValue stringValue) {
-            return String.format(STRING_LITERAL_FORMAT, stringValue.getValue());
+            return StringLiteral.of(stringValue.getValue());
         }
         if (value instanceof BooleanValue booleanValue) {
             return String.valueOf(booleanValue.isValue());

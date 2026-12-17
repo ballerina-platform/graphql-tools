@@ -20,8 +20,8 @@ package io.ballerina.graphql.generator.client.emitter;
 
 import io.ballerina.graphql.generator.client.model.ClientModel;
 import io.ballerina.graphql.generator.client.model.OperationModel;
+import io.ballerina.graphql.generator.common.emitter.StringLiteral;
 
-import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -30,13 +30,7 @@ import java.util.stream.Collectors;
  */
 public final class DocumentsEmitter {
 
-    private static final String DOCUMENT_FORMAT = "const %s = \"%s\";%n";
-    private static final Map<Character, String> ESCAPES = Map.of(
-            '\\', "\\\\",
-            '"', "\\\"",
-            '\n', "\\n",
-            '\r', "\\r",
-            '\t', "\\t");
+    private static final String DOCUMENT_FORMAT = "const %s = %s;%n";
 
     private DocumentsEmitter() {
     }
@@ -54,15 +48,6 @@ public final class DocumentsEmitter {
     }
 
     private static String document(OperationModel operation) {
-        return String.format(DOCUMENT_FORMAT, operation.documentName(), escape(operation.document()));
-    }
-
-    // The document is written as a string literal, so the characters that end or break it are escaped
-    private static String escape(String text) {
-        StringBuilder escaped = new StringBuilder();
-        for (char character : text.toCharArray()) {
-            escaped.append(ESCAPES.getOrDefault(character, String.valueOf(character)));
-        }
-        return escaped.toString();
+        return String.format(DOCUMENT_FORMAT, operation.documentName(), StringLiteral.of(operation.document()));
     }
 }

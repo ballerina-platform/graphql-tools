@@ -103,6 +103,8 @@ public class DefinitionMapperTest {
     @Test(description = "Test mapping default values to Ballerina literals")
     public void testLiteral() {
         Assert.assertEquals(DefinitionMapper.literal(new StringValue("a")), "\"a\"");
+        Assert.assertEquals(DefinitionMapper.literal(new StringValue("say \"hi\" C:\\tmp\n\r\t")),
+                "\"say \\\"hi\\\" C:\\\\tmp\\n\\r\\t\"");
         Assert.assertEquals(DefinitionMapper.literal(new BooleanValue(true)), "true");
         Assert.assertEquals(DefinitionMapper.literal(new EnumValue("type")), "'type");
         Assert.assertEquals(DefinitionMapper.literal(NullValue.of()), "()");
