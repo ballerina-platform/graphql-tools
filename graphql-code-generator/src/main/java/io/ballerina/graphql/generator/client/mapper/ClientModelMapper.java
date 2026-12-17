@@ -145,19 +145,21 @@ public final class ClientModelMapper {
         }
         List<InputTypeModel> inputTypes = inputTypes(usedTypes.values());
         List<EnumModel> enums = enums(usedTypes.values());
-        checkTypeNames(operations, inputTypes, enums);
+        checkTypeNames(List.of(CONNECTION_CONFIG_TYPE, clientName), operations, inputTypes, enums);
         return new ClientModel(clientName, List.copyOf(operations.values()), inputTypes, enums);
     }
 
-    // All generated types are written to types.bal, so their names must be unique
-    private static void checkTypeNames(Map<String, OperationModel> operations, List<InputTypeModel> inputTypes,
-                                       List<EnumModel> enums) throws ClientGenerationException {
+    // The generated types share the module with the client class and the connection config, so their names must
+    // be unique
+    private static void checkTypeNames(List<String> clientTypes, Map<String, OperationModel> operations,
+                                       List<InputTypeModel> inputTypes, List<EnumModel> enums)
+            throws ClientGenerationException {
         Map<String, String> owners = new LinkedHashMap<>();
         for (InputTypeModel inputType : inputTypes) {
-            addSchemaType(owners, inputType.name(), String.format(INPUT_TYPE_OWNER, inputType.name()));
+            addSchemaType(clientTypes, owners, inputType.name(), String.format(INPUT_TYPE_OWNER, inputType.name()));
         }
         for (EnumModel anEnum : enums) {
-            addSchemaType(owners, anEnum.name(), String.format(ENUM_OWNER, anEnum.name()));
+            addSchemaType(clientTypes, owners, anEnum.name(), String.format(ENUM_OWNER, anEnum.name()));
         }
         for (Map.Entry<String, OperationModel> operation : operations.entrySet()) {
             String responseType = operation.getValue().responseType().name();
@@ -169,9 +171,9 @@ public final class ClientModelMapper {
         }
     }
 
-    private static void addSchemaType(Map<String, String> owners, String name, String owner)
-            throws ClientGenerationException {
-        if (CONNECTION_CONFIG_TYPE.equals(name)) {
+    private static void addSchemaType(List<String> clientTypes, Map<String, String> owners, String name,
+                                      String owner) throws ClientGenerationException {
+        if (clientTypes.contains(name)) {
             throw new ClientGenerationException(String.format(ERROR_CLIENT_TYPE_CLASH, name));
         }
         owners.put(name, owner);

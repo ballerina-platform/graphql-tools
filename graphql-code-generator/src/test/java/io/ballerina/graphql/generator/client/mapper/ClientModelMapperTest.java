@@ -58,7 +58,8 @@ public class ClientModelMapperTest {
                 node(id: ID!): Node
                 search(text: String!): SearchResult
                 type: String
-                ranked(filter: CountryResponse, order: RankedResponse, config: ConnectionConfig): String
+                ranked(filter: CountryResponse, order: RankedResponse, config: ConnectionConfig,
+                    client: GraphqlClient): String
             }
 
             type Mutation {
@@ -125,6 +126,10 @@ public class ClientModelMapperTest {
 
             enum ConnectionConfig {
                 DEFAULT
+            }
+
+            input GraphqlClient {
+                name: String
             }
             """;
     private static final ClientModelMapper MAPPER = new ClientModelMapper(schema(SCHEMA));
@@ -370,6 +375,9 @@ public class ClientModelMapperTest {
                                 + "is also the name of enum \"RankedResponse\". Rename the operation."},
                 {"query ranked($config: ConnectionConfig) { ranked(config: $config) }",
                         "Schema type \"ConnectionConfig\" can't be used, as the client already has a type of that "
+                                + "name."},
+                {"query ranked($client: GraphqlClient) { ranked(client: $client) }",
+                        "Schema type \"GraphqlClient\" can't be used, as the client already has a type of that "
                                 + "name."},
                 {"subscription countryAdded { countryAdded { name } }",
                         "Subscription \"countryAdded\" is not supported yet."},
