@@ -26,12 +26,6 @@ import io.ballerina.tools.diagnostics.DiagnosticSeverity;
 public enum ClientDiagnosticMessages {
     GRAPHQL_CLIENT_GEN_100("GRAPHQL_CLIENT_GEN_100", "Ballerina client code generation related error occurred.",
             DiagnosticSeverity.ERROR),
-    GRAPHQL_CLIENT_GEN_101("GRAPHQL_CLIENT_GEN_101", "Ballerina utils code generation related error occurred.",
-            DiagnosticSeverity.ERROR),
-    GRAPHQL_CLIENT_GEN_102("GRAPHQL_CLIENT_GEN_102", "Ballerina client types code generation related error occurred.",
-            DiagnosticSeverity.ERROR),
-    GRAPHQL_CLIENT_GEN_103("GRAPHQL_CLIENT_GEN_103", "Ballerina config types code generation related error occurred.",
-            DiagnosticSeverity.ERROR),
     GRAPHQL_CLIENT_GEN_104("GRAPHQL_CLIENT_GEN_104", "Ballerina code generation related error occurred. %s",
             DiagnosticSeverity.ERROR);
     private final String code;

@@ -1,4 +1,4 @@
-schema: https://countries.trevorblades.com
+schema: http://localhost:9090/graphql
 documents:
   - src/test/resources/specs/queries/country-queries.graphql
   

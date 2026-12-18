@@ -20,37 +20,42 @@ package io.ballerina.graphql.generator;
 
 import io.ballerina.graphql.common.GraphqlTest;
 import io.ballerina.graphql.common.TestUtils;
-import io.ballerina.graphql.exception.CmdException;
-import io.ballerina.graphql.exception.ParseException;
-import io.ballerina.graphql.exception.ValidationException;
 import io.ballerina.graphql.generator.client.GraphqlClientProject;
-import io.ballerina.graphql.generator.client.exception.ClientCodeGenerationException;
 import io.ballerina.graphql.generator.client.generator.ClientCodeGenerator;
+import io.ballerina.graphql.generator.utils.GeneratedFile;
+import io.ballerina.graphql.generator.utils.GeneratedFile.GenFileType;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
-import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.List;
 
 /**
- * This class is used to test the functionality of the GraphQL code generator.
+ * Tests the files the client code generator returns.
  */
 public class ClientCodeGeneratorTest extends GraphqlTest {
 
-    @Test(description = "Test the functionality of the GraphQL code generator")
-    public void testGenerate() throws CmdException, IOException, ParseException, ValidationException {
-        try {
-            ClientCodeGenerator clientCodeGenerator = new ClientCodeGenerator();
-            List<GraphqlClientProject> projects = TestUtils.getValidatedMockProjects(
-                    this.resourceDir.resolve(Paths.get("specs", "graphql.config.yaml")).toString(),
-                    this.tmpDir);
-            for (GraphqlProject project : projects) {
-                clientCodeGenerator.generate(project);
-            }
-            Assert.assertTrue(true);
-        } catch (ClientCodeGenerationException e) {
-            Assert.fail("Error while generating the code. " + e.getMessage());
-        }
+    @Test(description = "Test that the client generator returns the client, documents, types and config files")
+    public void testGenerateBalSources() throws Exception {
+        List<GeneratedFile> files = generate("graphql.config.yaml");
+
+        Assert.assertEquals(files.size(), 4);
+        assertFile(files.get(0), ClientCodeGenerator.CLIENT_FILE_NAME, GenFileType.GEN_SRC);
+        assertFile(files.get(1), ClientCodeGenerator.DOCUMENTS_FILE_NAME, GenFileType.GEN_SRC);
+        assertFile(files.get(2), ClientCodeGenerator.TYPES_FILE_NAME, GenFileType.MODEL_SRC);
+        assertFile(files.get(3), ClientCodeGenerator.CONFIG_FILE_NAME, GenFileType.CONFIG_SRC);
+        Assert.assertTrue(files.get(1).getContent().startsWith("const BAL_GEN_"));
+        Assert.assertTrue(files.get(3).getContent().contains("configurable string serviceUrl = ?;"));
+    }
+
+    private List<GeneratedFile> generate(String configFile) throws Exception {
+        List<GraphqlClientProject> projects = TestUtils.getValidatedMockProjects(
+                this.resourceDir.resolve(Paths.get("specs", configFile)).toString(), this.tmpDir);
+        return new ClientCodeGenerator().generateBalSources(projects.get(0));
+    }
+
+    private static void assertFile(GeneratedFile file, String fileName, GenFileType type) {
+        Assert.assertEquals(file.getFileName(), fileName);
+        Assert.assertEquals(file.getType(), type);
     }
 }

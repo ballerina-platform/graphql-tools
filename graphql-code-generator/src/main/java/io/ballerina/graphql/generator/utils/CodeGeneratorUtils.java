@@ -18,23 +18,6 @@
 
 package io.ballerina.graphql.generator.utils;
 
-import io.ballerina.compiler.syntax.tree.AbstractNodeFactory;
-import io.ballerina.compiler.syntax.tree.IdentifierToken;
-import io.ballerina.compiler.syntax.tree.ImportDeclarationNode;
-import io.ballerina.compiler.syntax.tree.ImportOrgNameNode;
-import io.ballerina.compiler.syntax.tree.MarkdownDocumentationLineNode;
-import io.ballerina.compiler.syntax.tree.MarkdownDocumentationNode;
-import io.ballerina.compiler.syntax.tree.MetadataNode;
-import io.ballerina.compiler.syntax.tree.Minutiae;
-import io.ballerina.compiler.syntax.tree.MinutiaeList;
-import io.ballerina.compiler.syntax.tree.Node;
-import io.ballerina.compiler.syntax.tree.NodeFactory;
-import io.ballerina.compiler.syntax.tree.NodeList;
-import io.ballerina.compiler.syntax.tree.SeparatedNodeList;
-import io.ballerina.compiler.syntax.tree.SyntaxInfo;
-import io.ballerina.compiler.syntax.tree.SyntaxKind;
-import io.ballerina.compiler.syntax.tree.Token;
-
 import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -42,44 +25,18 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import static io.ballerina.compiler.syntax.tree.AbstractNodeFactory.createEmptyMinutiaeList;
-import static io.ballerina.compiler.syntax.tree.AbstractNodeFactory.createEmptyNodeList;
-import static io.ballerina.compiler.syntax.tree.AbstractNodeFactory.createLiteralValueToken;
-import static io.ballerina.compiler.syntax.tree.AbstractNodeFactory.createNodeList;
-import static io.ballerina.compiler.syntax.tree.AbstractNodeFactory.createToken;
-import static io.ballerina.compiler.syntax.tree.NodeFactory.createMarkdownDocumentationLineNode;
-import static io.ballerina.compiler.syntax.tree.NodeFactory.createMarkdownDocumentationNode;
-import static io.ballerina.compiler.syntax.tree.NodeFactory.createMetadataNode;
-import static io.ballerina.compiler.syntax.tree.SyntaxKind.DOCUMENTATION_DESCRIPTION;
-import static io.ballerina.compiler.syntax.tree.SyntaxKind.HASH_TOKEN;
-import static io.ballerina.compiler.syntax.tree.SyntaxKind.MARKDOWN_DOCUMENTATION_LINE;
 import static io.ballerina.graphql.generator.GraphqlProject.ROOT_PROJECT_NAME;
 
 /**
  * Utility class for GraphQL code generation.
  */
 public class CodeGeneratorUtils {
-    private static final String BALLERINA = "ballerina";
-    private static final String CLIENT = "Client";
-    private static final String CLIENT_CLASS_PREFIX = "Graphql";
-    private static final String ESCAPE_PATTERN = "([\\[\\]\\\\?!<>@#&~`*\\-=^+();:\\/\\_{}\\s|.$])";
-    private static final String GRAPHQL = "graphql";
-    private static final String IDL_PLUGIN_CLIENT = "'client";
-    private static final String IMPORT = "import";
-    private static final String LINE_SEPARATOR = System.lineSeparator();
     private static final String MODULES_PATH = "/modules/";
-    private static final String SEMICOLON = ";";
-    private static final String SLASH = "/";
-    private static final String SPECIAL_CHAR_REGEX = "([\\[\\]\\\\?!<>@#&~`*\\-=^+();:\\/\\_{}\\s|.$])";
-    private static final String WHITESPACE = " ";
 
     private static final String STAGING_DIRECTORY_PREFIX = ".graphql-tool-";
     private static final String STAGED_FILE_SEPARATOR = "-";
@@ -173,188 +130,5 @@ public class CodeGeneratorUtils {
                 Files.deleteIfExists(path);
             }
         }
-    }
-
-    public static final MinutiaeList SINGLE_WS_MINUTIAE = getSingleWSMinutiae();
-
-    /**
-     * Gets the `ImportDeclarationNode` instance for a given organization name & module name.
-     *
-     * @param orgName          the organization name
-     * @param moduleName       the module name
-     * @return                 the `ImportDeclarationNode` instance
-     */
-    public static ImportDeclarationNode getImportDeclarationNode(String orgName, String moduleName) {
-        Token importKeyword = AbstractNodeFactory.createIdentifierToken(IMPORT, SINGLE_WS_MINUTIAE,
-                SINGLE_WS_MINUTIAE);
-
-        Token orgNameToken = AbstractNodeFactory.createIdentifierToken(orgName);
-        Token slashToken = AbstractNodeFactory.createIdentifierToken(SLASH);
-        ImportOrgNameNode importOrgNameNode = NodeFactory.createImportOrgNameNode(orgNameToken, slashToken);
-
-        Token moduleNameToken = AbstractNodeFactory.createIdentifierToken(moduleName);
-        SeparatedNodeList<IdentifierToken> moduleNodeList = AbstractNodeFactory.createSeparatedNodeList(
-                moduleNameToken);
-
-        Token semicolon = AbstractNodeFactory.createIdentifierToken(SEMICOLON);
-
-        return NodeFactory.createImportDeclarationNode(importKeyword, importOrgNameNode,
-                moduleNodeList, null, semicolon);
-    }
-
-    private static MinutiaeList getSingleWSMinutiae() {
-        Minutiae whitespace = AbstractNodeFactory.createWhitespaceMinutiae(WHITESPACE);
-        MinutiaeList leading = AbstractNodeFactory.createMinutiaeList(whitespace);
-        return leading;
-    }
-
-    /**
-     * Gets the client class name for a given document.
-     *
-     * @param generatorContext   cause of trigger of source generation
-     * @return                 the client class name
-     */
-    public static String getClientClassName(GeneratorContext generatorContext) {
-        if (generatorContext == GeneratorContext.IDL_PLUGIN) {
-            return IDL_PLUGIN_CLIENT;
-        } else {
-            return CLIENT_CLASS_PREFIX + CLIENT;
-        }
-    }
-
-    /**
-     * Gets the remote function signature return type name.
-     *
-     * @param operationName    the name of the operation
-     * @return                 the remote function return type name
-     */
-    public static String getRemoteFunctionSignatureReturnTypeName(String operationName) {
-        return operationName.substring(0, 1).toUpperCase() +
-                operationName.substring(1).concat("Response|graphql:ClientError");
-    }
-
-    /**
-     * Gets the remote function body return type name.
-     *
-     * @param operationName    the name of the operation
-     * @return                 the remote function return type name
-     */
-    public static String getRemoteFunctionBodyReturnTypeName(String operationName) {
-        return "<" + operationName.substring(0, 1).toUpperCase() +
-                operationName.substring(1) + "Response> check " +
-                "performDataBinding(graphqlResponse, " + operationName.substring(0, 1).toUpperCase() +
-                operationName.substring(1) + "Response)";
-    }
-
-    public static MetadataNode getMetadataNode(String comment) {
-        List<Node> docs = new ArrayList<>(CodeGeneratorUtils.createAPIDescriptionDoc(comment, false));
-        MarkdownDocumentationNode authDocumentationNode = createMarkdownDocumentationNode(
-                createNodeList(docs));
-        return createMetadataNode(authDocumentationNode, createEmptyNodeList());
-    }
-
-    private static final MinutiaeList SINGLE_END_OF_LINE_MINUTIAE = getEndOfLineMinutiae();
-
-    private static MinutiaeList getEndOfLineMinutiae() {
-        Minutiae endOfLineMinutiae = AbstractNodeFactory.createEndOfLineMinutiae(LINE_SEPARATOR);
-        MinutiaeList leading = AbstractNodeFactory.createMinutiaeList(endOfLineMinutiae);
-        return leading;
-    }
-
-    private static List<MarkdownDocumentationLineNode> createAPIDescriptionDoc(
-            String description, boolean addExtraLine) {
-        String[] descriptionLines = description.split("\n");
-        List<MarkdownDocumentationLineNode> documentElements = new ArrayList<>();
-        Token hashToken = createToken(HASH_TOKEN, createEmptyMinutiaeList(), SINGLE_WS_MINUTIAE);
-        for (String line : descriptionLines) {
-            MarkdownDocumentationLineNode documentationLineNode =
-                    createMarkdownDocumentationLineNode(MARKDOWN_DOCUMENTATION_LINE, hashToken,
-                            createNodeList(createLiteralValueToken(DOCUMENTATION_DESCRIPTION, line,
-                                    createEmptyMinutiaeList(),
-                                    SINGLE_END_OF_LINE_MINUTIAE)));
-            documentElements.add(documentationLineNode);
-        }
-        if (addExtraLine) {
-            MarkdownDocumentationLineNode newLine = createMarkdownDocumentationLineNode(MARKDOWN_DOCUMENTATION_LINE,
-                    createToken(SyntaxKind.HASH_TOKEN), createEmptyNodeList());
-            documentElements.add(newLine);
-        }
-        return documentElements;
-    }
-
-    /**
-     * Generates the imports for client and service files.
-     *
-     * @return the node list which represent imports
-     */
-    public static NodeList<ImportDeclarationNode> generateImports() {
-        List<ImportDeclarationNode> imports = new ArrayList<>();
-        ImportDeclarationNode importForGraphql = CodeGeneratorUtils.getImportDeclarationNode(
-                BALLERINA, GRAPHQL);
-        imports.add(importForGraphql);
-        return createNodeList(imports);
-    }
-
-    /**
-     * This method will escape special characters used in method names and identifiers.
-     *
-     * @param identifier    identifier or method name
-     * @return              escaped string
-     */
-    public static String escapeIdentifier(String identifier) {
-
-        if (identifier.matches("\\b[0-9]*\\b")) {
-            return "'" + identifier;
-        } else if (!identifier.matches("\\b[_a-zA-Z][_a-zA-Z0-9]*\\b")
-                || SyntaxInfo.isKeyword(identifier)) {
-
-            // TODO: Remove this `if`. Refer - https://github.com/ballerina-platform/ballerina-lang/issues/23045
-            if (identifier.equals("error")) {
-                identifier = "_error";
-            } else {
-                identifier = identifier.replaceAll(ESCAPE_PATTERN, "\\\\$1");
-                if (identifier.endsWith("?")) {
-                    if (identifier.charAt(identifier.length() - 2) == '\\') {
-                        StringBuilder stringBuilder = new StringBuilder(identifier);
-                        stringBuilder.deleteCharAt(identifier.length() - 2);
-                        identifier = stringBuilder.toString();
-                    }
-                    if (SyntaxInfo.isKeyword(identifier.substring(0, identifier.length() - 1))) {
-                        identifier = "'" + identifier;
-                    } else {
-                        return identifier;
-                    }
-                } else {
-                    identifier = "'" + identifier;
-                }
-            }
-        }
-        return identifier;
-    }
-
-    /**
-     * This method will return a valid name for variables.
-     *
-     * @param identifier    identifier or method name
-     * @return              valid name for variables
-     */
-    public static String getValidName(String identifier) {
-        // To enable flatten we need to remove first Part of valid name check
-        // this - > !identifier.matches("\\b[a-zA-Z][a-zA-Z0-9]*\\b") &&
-        if (!identifier.matches("\\b[0-9]*\\b")) {
-            String[] split = identifier.split(SPECIAL_CHAR_REGEX);
-            StringBuilder validName = new StringBuilder();
-            for (String part : split) {
-                if (!part.isBlank()) {
-                    if (split.length > 1) {
-                        part = part.substring(0, 1).toUpperCase(Locale.ENGLISH) +
-                                part.substring(1).toLowerCase(Locale.ENGLISH);
-                    }
-                    validName.append(part);
-                }
-            }
-            identifier = validName.toString();
-        }
-        return identifier.substring(0, 1).toLowerCase(Locale.ENGLISH) + identifier.substring(1);
     }
 }

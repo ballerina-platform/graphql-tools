@@ -18,17 +18,8 @@
 
 package io.ballerina.graphql.generator.service.mapper;
 
-import graphql.language.ArrayValue;
-import graphql.language.BooleanValue;
-import graphql.language.EnumValue;
-import graphql.language.FloatValue;
-import graphql.language.IntValue;
-import graphql.language.NullValue;
-import graphql.language.ObjectValue;
-import graphql.language.StringValue;
 import graphql.schema.GraphQLArgument;
 import graphql.schema.GraphQLEnumType;
-import graphql.schema.GraphQLEnumValueDefinition;
 import graphql.schema.GraphQLFieldDefinition;
 import graphql.schema.GraphQLFieldsContainer;
 import graphql.schema.GraphQLImplementingType;
@@ -43,11 +34,10 @@ import graphql.schema.GraphQLType;
 import graphql.schema.GraphQLTypeUtil;
 import graphql.schema.GraphQLUnionType;
 import io.ballerina.compiler.syntax.tree.SyntaxInfo;
+import io.ballerina.graphql.generator.common.mapper.DefinitionMapper;
 import io.ballerina.graphql.generator.common.mapper.Scalar;
 import io.ballerina.graphql.generator.common.mapper.TypeMapper;
 import io.ballerina.graphql.generator.common.model.EnumModel;
-import io.ballerina.graphql.generator.common.model.EnumValueModel;
-import io.ballerina.graphql.generator.common.model.FieldModel;
 import io.ballerina.graphql.generator.common.model.InputTypeModel;
 import io.ballerina.graphql.generator.service.ServiceBaseName;
 import io.ballerina.graphql.generator.service.diagnostic.ServiceDiagnosticMessages;
@@ -80,15 +70,6 @@ import java.util.stream.Stream;
 public final class ServiceModelMapper {
 
     private static final String INTROSPECTION_TYPE_PREFIX = "__";
-    private static final String NIL_LITERAL = "()";
-    private static final String STRING_LITERAL_FORMAT = "\"%s\"";
-    private static final String MAPPING_FIELD_FORMAT = "%s: %s";
-    private static final String VALUE_SEPARATOR = ", ";
-    private static final String LIST_START = "[";
-    private static final String LIST_END = "]";
-    private static final String MAPPING_START = "{";
-    private static final String MAPPING_END = "}";
-    private static final String ERROR_UNSUPPORTED_DEFAULT_VALUE = "Default value \"%s\" is not supported.";
     private static final String ERROR_SHARED_INTERFACE_FIELD =
             "Type \"%s\" cannot implement \"%s\" and \"%s\" as both have the field \"%s\". "
                     + "Do not implement multiple interfaces that have the same field.";
@@ -280,7 +261,8 @@ public final class ServiceModelMapper {
         return field.getArguments().stream()
                 .map(argument -> new ParameterModel(TypeMapper.escapeName(argument.getName()),
                         TypeMapper.map(argument.getType(), idType(typeName, path(field.getName(), argument.getName()))),
-                        argument.hasSetDefaultValue() ? literal(argument.getArgumentDefaultValue().getValue()) : null,
+                        argument.hasSetDefaultValue()
+                                ? DefinitionMapper.literal(argument.getArgumentDefaultValue().getValue()) : null,
                         argument.getDescription()))
                 .toList();
     }
@@ -482,64 +464,16 @@ public final class ServiceModelMapper {
         return types.stream()
                 .filter(GraphQLInputObjectType.class::isInstance)
                 .map(GraphQLInputObjectType.class::cast)
-                .map(inputType -> new InputTypeModel(TypeMapper.escapeName(inputType.getName()),
-                        inputType.getFields().stream().map(field -> inputField(inputType.getName(), field)).toList(),
-                        inputType.getDescription()))
+                .map(inputType -> DefinitionMapper.inputType(inputType,
+                        field -> TypeMapper.map(field.getType(), idType(inputType.getName(), field.getName()))))
                 .toList();
-    }
-
-    private FieldModel inputField(String typeName, GraphQLInputObjectField field) {
-        return new FieldModel(TypeMapper.escapeName(field.getName()),
-                TypeMapper.map(field.getType(), idType(typeName, field.getName())),
-                field.hasSetDefaultValue() ? literal(field.getInputFieldDefaultValue().getValue()) : null,
-                field.getDescription(), field.isDeprecated() ? field.getDeprecationReason() : null);
     }
 
     private static List<EnumModel> enums(List<GraphQLNamedType> types) {
         return types.stream()
                 .filter(GraphQLEnumType.class::isInstance)
                 .map(GraphQLEnumType.class::cast)
-                .map(enumType -> new EnumModel(TypeMapper.escapeName(enumType.getName()),
-                        enumType.getValues().stream().map(ServiceModelMapper::enumValue).toList(),
-                        enumType.getDescription()))
+                .map(DefinitionMapper::enumType)
                 .toList();
-    }
-
-    private static EnumValueModel enumValue(GraphQLEnumValueDefinition value) {
-        return new EnumValueModel(TypeMapper.escapeName(value.getName()), value.getDescription(),
-                value.isDeprecated() ? value.getDeprecationReason() : null);
-    }
-
-    private static String literal(Object value) {
-        if (value instanceof IntValue intValue) {
-            return intValue.getValue().toString();
-        }
-        if (value instanceof FloatValue floatValue) {
-            return floatValue.getValue().toString();
-        }
-        if (value instanceof StringValue stringValue) {
-            return String.format(STRING_LITERAL_FORMAT, stringValue.getValue());
-        }
-        if (value instanceof BooleanValue booleanValue) {
-            return String.valueOf(booleanValue.isValue());
-        }
-        if (value instanceof EnumValue enumValue) {
-            return TypeMapper.escapeName(enumValue.getName());
-        }
-        if (value instanceof NullValue) {
-            return NIL_LITERAL;
-        }
-        if (value instanceof ArrayValue arrayValue) {
-            return arrayValue.getValues().stream()
-                    .map(ServiceModelMapper::literal)
-                    .collect(Collectors.joining(VALUE_SEPARATOR, LIST_START, LIST_END));
-        }
-        if (value instanceof ObjectValue objectValue) {
-            return objectValue.getObjectFields().stream()
-                    .map(field -> String.format(MAPPING_FIELD_FORMAT, TypeMapper.escapeName(field.getName()),
-                            literal(field.getValue())))
-                    .collect(Collectors.joining(VALUE_SEPARATOR, MAPPING_START, MAPPING_END));
-        }
-        throw new IllegalArgumentException(String.format(ERROR_UNSUPPORTED_DEFAULT_VALUE, value));
     }
 }

@@ -1,70 +1,80 @@
-public type ContinentFilterInput record {
-    StringQueryOperatorInput? code?;
-};
+import ballerina/graphql;
 
-public type CountryFilterInput record {
+# Client configuration details.
+@display {label: "Connection Config"}
+public type ConnectionConfig record {|
+    *graphql:ClientConfiguration;
+    # Headers sent with every request, such as an `Authorization` header or an API key
+    map<string|string[]> headers?;
+|};
+
+public type CountryFilterInput record {|
+    StringQueryOperatorInput? code?;
     StringQueryOperatorInput? continent?;
-    StringQueryOperatorInput? code?;
     StringQueryOperatorInput? currency?;
-};
+|};
 
-public type LanguageFilterInput record {
-    StringQueryOperatorInput? code?;
-};
-
-public type StringQueryOperatorInput record {
-    string[]? nin?;
-    string? regex?;
-    string? ne?;
+public type StringQueryOperatorInput record {|
     string? eq?;
     string[]? 'in?;
-};
+    string? ne?;
+    string[]? nin?;
+    string? regex?;
+|};
 
 public type CountryResponse record {|
-    map<json?> __extensions?;
+    *graphql:GenericResponseWithErrors;
     record {|
-        string? capital;
-        string name;
-    |}? country;
+        record {|
+            string? capital;
+            string name;
+        |}? country;
+    |} data;
 |};
 
 public type CountriesResponse record {|
-    map<json?> __extensions?;
+    *graphql:GenericResponseWithErrors;
     record {|
-        string name;
         record {|
-            record {|
-                string name;
-            |}[] countries;
-        |} continent;
-    |}[] countries;
-|};
-
-public type CombinedQueryResponse record {|
-    map<json?> __extensions?;
-    record {|
-        string name;
-    |}? country;
-    record {|
-        string name;
-        record {|
+            string name;
             record {|
                 record {|
                     string name;
-                |} continent;
-            |}[] countries;
-        |} continent;
-    |}[] countries;
+                |}[] countries;
+            |} continent;
+        |}[] countries;
+    |} data;
+|};
+
+public type CombinedQueryResponse record {|
+    *graphql:GenericResponseWithErrors;
+    record {|
+        record {|
+            string name;
+        |}? country;
+        record {|
+            string name;
+            record {|
+                record {|
+                    record {|
+                        string name;
+                    |} continent;
+                |}[] countries;
+            |} continent;
+        |}[] countries;
+    |} data;
 |};
 
 public type NeighbouringCountriesResponse record {|
-    map<json?> __extensions?;
+    *graphql:GenericResponseWithErrors;
     record {|
-        string name;
         record {|
+            string name;
             record {|
-                string name;
-            |}[] countries;
-        |} continent;
-    |}[] countries;
+                record {|
+                    string name;
+                |}[] countries;
+            |} continent;
+        |}[] countries;
+    |} data;
 |};
