@@ -1,0 +1,5 @@
+documents = ["missing.graphql"]
+
+[schema]
+source = "file"
+path = "../../schema.graphql"

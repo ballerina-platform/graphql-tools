@@ -102,12 +102,6 @@ public class GeneratorFactoryTest {
         Assert.assertFalse(context.isObjectTypeDeclared());
     }
 
-    @Test(description = "Test generating a client generator for a GraphQL configuration file")
-    public void testGetGeneratorForConfigurationFile() throws GenerationException {
-        Generator generator = GeneratorFactory.getGenerator(createContext("graphql.config.yaml"));
-        Assert.assertTrue(generator instanceof ClientGeneration);
-    }
-
     @Test(description = "Test that no generator is resolved for a GraphQL schema file")
     public void testGetGeneratorForSchemaFileFails() {
         GenerationException error = Assert.expectThrows(GenerationException.class,

@@ -31,8 +31,6 @@ public class OperationModeTest {
     @Test(description = "Test resolving the operation mode from the input file extension")
     public void testFromInputPath() {
         Assert.assertEquals(OperationMode.fromInputPath("service.bal"), Optional.of(OperationMode.SCHEMA));
-        Assert.assertEquals(OperationMode.fromInputPath("graphql.config.yaml"), Optional.of(OperationMode.CLIENT));
-        Assert.assertEquals(OperationMode.fromInputPath("graphql.config.yml"), Optional.of(OperationMode.CLIENT));
     }
 
     @Test(description = "Test resolving the operation mode from an unsupported input file extension")
@@ -40,6 +38,8 @@ public class OperationModeTest {
         Assert.assertTrue(OperationMode.fromInputPath("notes.txt").isEmpty());
         Assert.assertTrue(OperationMode.fromInputPath("schema").isEmpty());
         Assert.assertTrue(OperationMode.fromInputPath("schema.graphql").isEmpty());
+        Assert.assertTrue(OperationMode.fromInputPath("graphql.config.yaml").isEmpty());
+        Assert.assertTrue(OperationMode.fromInputPath("graphql.config.yml").isEmpty());
     }
 
     @Test(description = "Test resolving the operation mode from a path with directories")
@@ -67,8 +67,9 @@ public class OperationModeTest {
     public void testIsKnownExtension() {
         Assert.assertFalse(OperationMode.isKnownExtension("schema.graphql"));
         Assert.assertTrue(OperationMode.isKnownExtension("service.bal"));
-        Assert.assertTrue(OperationMode.isKnownExtension("graphql.config.yaml"));
-        Assert.assertTrue(OperationMode.isKnownExtension("graphql.config.yml"));
+        Assert.assertTrue(OperationMode.isKnownExtension("balGraphQL.toml"));
+        Assert.assertFalse(OperationMode.isKnownExtension("graphql.config.yaml"));
+        Assert.assertFalse(OperationMode.isKnownExtension("graphql.config.yml"));
         Assert.assertFalse(OperationMode.isKnownExtension("notes.txt"));
     }
 
@@ -80,8 +81,8 @@ public class OperationModeTest {
         Assert.assertTrue(OperationMode.SCHEMA.accepts("service.bal"));
         Assert.assertFalse(OperationMode.SCHEMA.accepts("schema.graphql"));
 
-        Assert.assertTrue(OperationMode.CLIENT.accepts("graphql.config.yaml"));
-        Assert.assertTrue(OperationMode.CLIENT.accepts("graphql.config.yml"));
+        Assert.assertFalse(OperationMode.CLIENT.accepts("graphql.config.yaml"));
+        Assert.assertFalse(OperationMode.CLIENT.accepts("graphql.config.yml"));
         Assert.assertFalse(OperationMode.CLIENT.accepts("schema.graphql"));
     }
 

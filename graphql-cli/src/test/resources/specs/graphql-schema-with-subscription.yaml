@@ -1,3 +1,0 @@
-schema: src/test/resources/specs/schema-with-subscription.graphql
-documents:
-  - src/test/resources/specs/queries/subscription-queries.graphql

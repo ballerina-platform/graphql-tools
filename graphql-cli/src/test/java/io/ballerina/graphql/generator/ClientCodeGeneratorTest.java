@@ -18,17 +18,19 @@
 
 package io.ballerina.graphql.generator;
 
+import io.ballerina.graphql.cmd.Utils;
 import io.ballerina.graphql.common.GraphqlTest;
-import io.ballerina.graphql.common.TestUtils;
 import io.ballerina.graphql.generator.client.GraphqlClientProject;
 import io.ballerina.graphql.generator.client.generator.ClientCodeGenerator;
 import io.ballerina.graphql.generator.utils.GeneratedFile;
 import io.ballerina.graphql.generator.utils.GeneratedFile.GenFileType;
+import io.ballerina.graphql.validator.QueryValidator;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
-import java.nio.file.Paths;
 import java.util.List;
+
+import static io.ballerina.graphql.common.ClientGenResources.specFile;
 
 /**
  * Tests the files the client code generator returns.
@@ -37,7 +39,7 @@ public class ClientCodeGeneratorTest extends GraphqlTest {
 
     @Test(description = "Test that the client generator returns the client, documents, types and config files")
     public void testGenerateBalSources() throws Exception {
-        List<GeneratedFile> files = generate("graphql.config.yaml");
+        List<GeneratedFile> files = generate();
 
         Assert.assertEquals(files.size(), 4);
         assertFile(files.get(0), ClientCodeGenerator.CLIENT_FILE_NAME, GenFileType.GEN_SRC);
@@ -48,10 +50,12 @@ public class ClientCodeGeneratorTest extends GraphqlTest {
         Assert.assertTrue(files.get(3).getContent().contains("configurable string serviceUrl = ?;"));
     }
 
-    private List<GeneratedFile> generate(String configFile) throws Exception {
-        List<GraphqlClientProject> projects = TestUtils.getValidatedMockProjects(
-                this.resourceDir.resolve(Paths.get("specs", configFile)).toString(), this.tmpDir);
-        return new ClientCodeGenerator().generateBalSources(projects.get(0));
+    private List<GeneratedFile> generate() throws Exception {
+        GraphqlClientProject project = new GraphqlClientProject("root", specFile("schema.graphql").toString(),
+                List.of(specFile("queries/country-queries.graphql").toString()), this.tmpDir.toString());
+        Utils.validateGraphqlProject(project);
+        QueryValidator.getInstance().validate(project);
+        return new ClientCodeGenerator().generateBalSources(project);
     }
 
     private static void assertFile(GeneratedFile file, String fileName, GenFileType type) {

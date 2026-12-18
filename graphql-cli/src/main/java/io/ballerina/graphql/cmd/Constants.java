@@ -29,27 +29,6 @@ public class Constants {
             "directory.";
     public static final String MESSAGE_FOR_MISMATCH_MODE_AND_FILE_EXTENSION = "\"%s\" mode cannot be used with " +
             "\"%s\". The mode flag only applies to a balGraphQL.toml file.";
-    public static final String MESSAGE_FOR_EMPTY_CONFIGURATION_FILE =
-            "The GraphQL configuration YAML file is empty. \nPlease provide a valid content in the YAML file.";
-    public static final String MESSAGE_FOR_INVALID_CONFIGURATION_FILE_CONTENT =
-            "The GraphQL config file is not in the specific config file format.\n";
-    public static final String MESSAGE_FOR_EMPTY_PROJECT = "The GraphQL configuration YAML file is configured " +
-            "with an empty project. \nPlease provide a valid project content in the YAML file.";
-    public static final String MESSAGE_FOR_MISSING_SCHEMA_OR_DOCUMENTS = "The GraphQL configuration YAML file " +
-            "project is configured with a missing schema or documents section. " +
-            "\nPlease provide both the schema & documents section under each project in the YAML file.";
-    public static final String MESSAGE_FOR_INVALID_SCHEMA_URL = "The GraphQL configuration YAML file " +
-            "project is configured with an invalid web URL for schema location. " +
-            "\nPlease provide a valid graphQL endpoint URL or file path for the schema section " +
-            "under each project in the YAML file. \nInvalid URL ";
-    public static final String MESSAGE_FOR_INVALID_SCHEMA_PATH = "The GraphQL configuration YAML file " +
-            "project is configured with a file path for schema location which does not exist. " +
-            "\nPlease provide a valid graphQL endpoint URL or file path for the schema section " +
-            "under each project in the YAML file. \nInvalid file path ";
-    public static final String MESSAGE_FOR_INVALID_DOCUMENT_PATH = "The GraphQL configuration YAML file " +
-            "project is configured with a file path for queries file location which does not exist. " +
-            "\nPlease provide a valid file path for the schema section under each project in the YAML file. " +
-            "\nInvalid file path ";
     public static final String MESSAGE_MISSING_SCHEMA_FILE = "Provided Schema file \"%s\" does not exist.";
     public static final String MESSAGE_CAN_NOT_READ_SCHEMA_FILE =
             "Provided Schema file \"%s\" is not allowed to be read";
@@ -57,13 +36,7 @@ public class Constants {
             "\"%s\" is not a supported argument for mode flag. The mode flag argument should be either " +
                     "\"client\" or \"service\"";
 
-    // GraphQL config file extensions supported
-    public static final String YAML_EXTENSION = ".yaml";
-    public static final String YML_EXTENSION = ".yml";
     public static final String BAL_EXTENSION = ".bal";
-
-    // Constants related to HTTP request
-    public static final String URL_RECOGNIZER = "http";
 
     public static final String NEW_LINE = "\n";
 }

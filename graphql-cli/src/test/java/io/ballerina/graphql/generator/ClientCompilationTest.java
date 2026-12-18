@@ -51,7 +51,7 @@ public class ClientCompilationTest extends GraphqlTest {
         Path specs = this.resourceDir.resolve(directory);
         Path packageRoot = TestUtils.createBallerinaPackage(this.tmpDir.resolve(directory));
         GraphqlClientProject project = new GraphqlClientProject("root", specs.resolve(schema).toString(),
-                List.of(specs.resolve(document).toString()), null, packageRoot.toString());
+                List.of(specs.resolve(document).toString()), packageRoot.toString());
         Utils.validateGraphqlProject(project);
         QueryValidator.getInstance().validate(project);
 

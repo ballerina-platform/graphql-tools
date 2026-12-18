@@ -146,6 +146,23 @@ public class BalGraphqlConfigReaderTest {
                 "For example:%n[[id-types]]%nfield = \"Profile.id\"%ntype = \"int\""));
     }
 
+    @Test(description = "Test reading a configuration file that is not valid TOML")
+    public void testReadUnparsableConfig() throws IOException {
+        assertReadFails("unparsable.toml", "The balGraphQL.toml file could not be read:");
+        assertReadFails("unparsable.toml", "missing close bracket token");
+    }
+
+    @Test(description = "Test reading a configuration file whose documents field is not a list")
+    public void testReadDocumentsNotList() throws IOException {
+        assertReadFails("documents-not-list.toml",
+                "The \"documents\" field should be a list of strings. Found \"./queries/getUser.graphql\".");
+    }
+
+    @Test(description = "Test reading an empty configuration file")
+    public void testReadEmptyConfig() throws IOException {
+        assertReadFails("empty.toml", "The balGraphQL.toml file is missing the [schema] section.");
+    }
+
     private void assertReadFails(String fileName, String expectedMessage) throws IOException {
         try {
             BalGraphqlConfigReader.read(INVALID_CONFIG_DIR.resolve(fileName),

@@ -1,3 +1,0 @@
-schema: http:// localhost/graphql
-documents:
-  - src/test/resources/specs/queries/country-queries.graphql

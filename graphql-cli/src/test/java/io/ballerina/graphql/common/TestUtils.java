@@ -19,18 +19,10 @@
 package io.ballerina.graphql.common;
 
 import io.ballerina.graphql.cmd.Utils;
-import io.ballerina.graphql.cmd.pojo.Config;
-import io.ballerina.graphql.cmd.pojo.Project;
-import io.ballerina.graphql.exception.CmdException;
-import io.ballerina.graphql.exception.ParseException;
 import io.ballerina.graphql.exception.ValidationException;
-import io.ballerina.graphql.generator.client.GraphqlClientProject;
-import io.ballerina.graphql.generator.client.pojo.Extension;
 import io.ballerina.graphql.generator.service.GraphqlServiceProject;
 import io.ballerina.graphql.generator.utils.CodeGeneratorUtils;
 import io.ballerina.graphql.generator.utils.GeneratedFile;
-import io.ballerina.graphql.validator.ConfigValidator;
-import io.ballerina.graphql.validator.QueryValidator;
 import io.ballerina.projects.BuildOptions;
 import io.ballerina.projects.DiagnosticResult;
 import io.ballerina.projects.ProjectEnvironmentBuilder;
@@ -39,14 +31,8 @@ import io.ballerina.projects.environment.Environment;
 import io.ballerina.projects.environment.EnvironmentBuilder;
 import org.apache.commons.lang3.StringUtils;
 import org.testng.Assert;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.Constructor;
-import org.yaml.snakeyaml.error.YAMLException;
 
 import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -56,15 +42,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_EMPTY_CONFIGURATION_FILE;
-import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_INVALID_CONFIGURATION_FILE_CONTENT;
-import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_INVALID_FILE_EXTENSION;
-import static io.ballerina.graphql.cmd.Constants.YAML_EXTENSION;
-import static io.ballerina.graphql.cmd.Constants.YML_EXTENSION;
 import static io.ballerina.graphql.generator.GraphqlProject.ROOT_PROJECT_NAME;
 
 /**
@@ -103,84 +83,6 @@ public class TestUtils {
             Files.writeString(ballerinaToml, BALLERINA_TOML_CONTENT);
         }
         return directory;
-    }
-
-    /**
-     * Constructs an instance of the `Config` reading the given GraphQL config file.
-     *
-     * @param filePath                      the path to the Graphql config file
-     * @return                              the instance of the Graphql config file
-     * @throws FileNotFoundException        when the GraphQL config file doesn't exist
-     * @throws ParseException               when a parsing related error occurs
-     * @throws CmdException                 when a graphql command related error occurs
-     */
-    public static Config readConfig(String filePath) throws FileNotFoundException, ParseException, CmdException {
-        try {
-            if (filePath.endsWith(YAML_EXTENSION) || filePath.endsWith(YML_EXTENSION)) {
-                InputStream inputStream = new FileInputStream(new File(filePath));
-                Constructor constructor = Utils.getProcessedConstructor();
-                Yaml yaml = new Yaml(constructor);
-                Config config = yaml.load(inputStream);
-                if (config == null) {
-                    throw new ParseException(MESSAGE_FOR_EMPTY_CONFIGURATION_FILE);
-                }
-                return config;
-            } else {
-                throw new CmdException(String.format(MESSAGE_FOR_INVALID_FILE_EXTENSION, filePath));
-            }
-        } catch (YAMLException e) {
-            throw new ParseException(MESSAGE_FOR_INVALID_CONFIGURATION_FILE_CONTENT + e.getMessage());
-        }
-    }
-
-    /**
-     * Populate the projects with information given in the GraphQL config file.
-     *
-     * @param config         the instance of the Graphql config file
-     * @param outputPath     the target output path for the code generation
-     * @return               the list of instances of the GraphQL projects
-     */
-    public static List<GraphqlClientProject> populateProjects(Config config, Path outputPath) {
-        List<GraphqlClientProject> graphqlProjects = new ArrayList<>();
-        String schema = config.getSchema();
-        List<String> documents = config.getDocuments();
-        Extension extensions = config.getExtensions();
-        Map<String, Project> projects = config.getProjects();
-
-        if (schema != null || documents != null || extensions != null) {
-            graphqlProjects.add(new GraphqlClientProject(ROOT_PROJECT_NAME, schema, documents, extensions,
-                    outputPath.toString()));
-        }
-
-        if (projects != null) {
-            for (String projectName : projects.keySet()) {
-                graphqlProjects.add(new GraphqlClientProject(projectName,
-                        projects.get(projectName).getSchema(),
-                        projects.get(projectName).getDocuments(),
-                        projects.get(projectName).getExtensions(),
-                        outputPath.toString()));
-            }
-        }
-        return graphqlProjects;
-    }
-
-    /**
-     * Get a list of instances of Mock GraphQL projects for a given GraphQL config.
-     *
-     * @param filePath       the path to the Graphql config file
-     * @param outputPath     the target output path for the code generation
-     * @return               the list of instances of the GraphQL projects
-     */
-    public static List<GraphqlClientProject> getValidatedMockProjects(String filePath, Path outputPath)
-            throws CmdException, IOException, ParseException, ValidationException {
-        Config config = TestUtils.readConfig(filePath);
-        ConfigValidator.getInstance().validate(config);
-        List<GraphqlClientProject> projects = TestUtils.populateProjects(config, outputPath);
-        for (GraphqlClientProject project : projects) {
-            Utils.validateGraphqlProject(project);
-            QueryValidator.getInstance().validate(project);
-        }
-        return projects;
     }
 
     public static GraphqlServiceProject getValidatedMockServiceProject(String filePath, Path outputPath)

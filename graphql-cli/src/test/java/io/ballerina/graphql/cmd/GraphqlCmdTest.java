@@ -45,11 +45,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_EMPTY_CONFIGURATION_FILE;
-import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_INVALID_CONFIGURATION_FILE_CONTENT;
 import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_INVALID_FILE_EXTENSION;
 import static io.ballerina.graphql.cmd.Constants.MESSAGE_FOR_INVALID_MODE;
 import static io.ballerina.graphql.cmd.Constants.MESSAGE_MISSING_SCHEMA_FILE;
+import static io.ballerina.graphql.common.ClientGenResources.clientConfig;
+import static io.ballerina.graphql.common.ClientGenResources.validClientConfig;
 import static io.ballerina.graphql.common.ServiceGenResources.expectedFile;
 import static io.ballerina.graphql.common.ServiceGenResources.missingCharConfig;
 import static io.ballerina.graphql.common.ServiceGenResources.missingSchemaConfig;
@@ -91,8 +91,7 @@ public class GraphqlCmdTest extends GraphqlTest {
 
     @Test(description = "Test successful graphql command execution")
     public void testExecute() {
-        Path graphqlConfigYaml = resourceDir.resolve(Paths.get("specs", "graphql.config.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
+        String[] args = {validClientConfig().toString(), "-o", this.tmpDir.toString()};
         ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
         GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
         new CommandLine(graphqlCmd).parseArgs(args);
@@ -575,28 +574,10 @@ public class GraphqlCmdTest extends GraphqlTest {
         }
     }
 
-    @Test(description = "Test graphql command execution with invalid config file extension")
-    public void testExecuteWithInvalidConfigFileExtension() {
-        Path graphqlConfigYaml = this.tmpDir.resolve("graphql.config.yam");
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
-        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
-        GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
-        new CommandLine(graphqlCmd).parseArgs(args);
-        String message = String.format(MESSAGE_FOR_INVALID_FILE_EXTENSION, graphqlConfigYaml);
-        try {
-            Files.writeString(graphqlConfigYaml, "");
-            graphqlCmd.execute();
-            String output = readOutput(true);
-            Assert.assertTrue(output.contains(message), output);
-            assertInvalidTarget(output, exitCaptor);
-        } catch (BLauncherException | IOException e) {
-            Assert.fail(e.getMessage());
-        }
-    }
-
     @DataProvider(name = "invalidFileNameExtension")
     public Object[] createInvalidFileNameExtensionData() {
-        return new Object[]{"graphql.config.yam", "service.bl", "schema.grq", "schema.py"};
+        return new Object[]{"graphql.config.yaml", "graphql.config.yml", "graphql.config.yam", "service.bl",
+                "schema.grq", "schema.py"};
     }
 
     @Test(description = "Test graphql command execution with invalid file extensions",
@@ -671,7 +652,7 @@ public class GraphqlCmdTest extends GraphqlTest {
 
     @DataProvider(name = "mismatchModeAndFile")
     public Object[][] createMismatchModeAndFileData() {
-        return new Object[][]{{"service", "graphql.config.yaml"}, {"client", "service.bal"}};
+        return new Object[][]{{"client", "service.bal"}};
     }
 
     @Test(description = "Test that schema is no longer accepted as a mode")
@@ -711,7 +692,7 @@ public class GraphqlCmdTest extends GraphqlTest {
 
     @DataProvider(name = "objectTypeWithNonServiceInput")
     public Object[][] createObjectTypeWithNonServiceInputData() {
-        return new Object[][]{{"graphql.config.yaml"}, {"service.bal"}};
+        return new Object[][]{{"service.bal"}};
     }
 
     @Test(
@@ -814,98 +795,9 @@ public class GraphqlCmdTest extends GraphqlTest {
         }
     }
 
-    @Test(description = "Test graphql command execution with empty config file")
-    public void testExecuteWithEmptyConfigFile() {
-        Path graphqlConfigYaml = resourceDir.resolve(Paths.get("specs", "empty.graphql.config.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
-        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
-        GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
-        new CommandLine(graphqlCmd).parseArgs(args);
-        try {
-            graphqlCmd.execute();
-            String output = readOutput(true);
-            Assert.assertTrue(output.contains(MESSAGE_FOR_EMPTY_CONFIGURATION_FILE));
-        } catch (BLauncherException | IOException e) {
-            Assert.fail(e.getMessage());
-        }
-    }
-
-    @Test(description = "Test graphql command execution with invalid config file content")
-    public void testExecuteWithInvalidConfigFileContent() {
-        Path graphqlConfigYaml = resourceDir.resolve(Paths.get("specs", "invalid.graphql.config.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
-        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
-        GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
-        new CommandLine(graphqlCmd).parseArgs(args);
-        try {
-            graphqlCmd.execute();
-            String output = readOutput(true);
-            Assert.assertTrue(output.contains(MESSAGE_FOR_INVALID_CONFIGURATION_FILE_CONTENT));
-        } catch (BLauncherException | IOException e) {
-            Assert.fail(e.getMessage());
-        }
-    }
-
-    @Test(description = "Test successful graphql command execution with projects in config file")
-    public void testExecuteWithProjects() {
-        Path graphqlConfigYaml = resourceDir.resolve(Paths.get("specs", "graphql-config-with-projects.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
-        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
-        GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
-        new CommandLine(graphqlCmd).parseArgs(args);
-        try {
-            graphqlCmd.execute();
-
-            Path countryModulePath = this.tmpDir.resolve("modules").resolve("country");
-            Assert.assertTrue(Files.exists(countryModulePath));
-            Assert.assertTrue(Files.isDirectory(countryModulePath));
-            Assert.assertTrue(Files.exists(countryModulePath.resolve("client.bal")));
-            String generatedClientContent = readContent(countryModulePath.resolve("client.bal"));
-            Assert.assertTrue(Files.exists(countryModulePath.resolve("types.bal")));
-            String generatedTypesContent = readContent(countryModulePath.resolve("types.bal"));
-
-            Path expectedClientFile = resourceDir.resolve(Paths.get("expectedGenCode", "client.bal"));
-            Path expectedTypesFile = resourceDir.resolve(Paths.get("expectedGenCode", "types.bal"));
-            String expectedClientContent = readContent(expectedClientFile);
-            String expectedTypesContent = readContent(expectedTypesFile);
-            Assert.assertEquals(generatedClientContent, expectedClientContent);
-            Assert.assertEquals(generatedTypesContent, expectedTypesContent);
-        } catch (BLauncherException | IOException e) {
-            Assert.fail(e.getMessage());
-        }
-    }
-
-    @Test(description = "Test successful graphql command execution with schema URL in config file", enabled = false)
-    public void testExecuteWithSchemaUrl() {
-        Path graphqlConfigYaml = resourceDir.resolve(Paths.get("specs", "graphql-config-with-schema-url.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
-        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
-        GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
-        new CommandLine(graphqlCmd).parseArgs(args);
-        try {
-            graphqlCmd.execute();
-            Path expectedClientFile = resourceDir.resolve(Paths.get("expectedGenCode", "client.bal"));
-            Path expectedTypesFile = resourceDir.resolve(Paths.get("expectedGenCode", "types.bal"));
-            String expectedClientContent = readContent(expectedClientFile);
-            String expectedTypesContent = readContent(expectedTypesFile);
-            if (Files.exists(this.tmpDir.resolve("client.bal")) && Files.exists(this.tmpDir.resolve("types.bal"))) {
-                String generatedClientContent = readContent(this.tmpDir.resolve("client.bal"));
-                String generatedTypesContent = readContent(this.tmpDir.resolve("types.bal"));
-                Assert.assertEquals(generatedClientContent, expectedClientContent);
-                Assert.assertEquals(generatedTypesContent, expectedTypesContent);
-            } else {
-                Assert.fail("Code generation failed. : " + readOutput(true));
-            }
-        } catch (BLauncherException | IOException e) {
-            Assert.fail(e.getMessage());
-        }
-    }
-
     @Test(description = "Test successful graphql command execution with invalid introspection URL in config file")
     public void testExecuteWithInvalidIntrospectionUrl() {
-        Path graphqlConfigYaml =
-                resourceDir.resolve(Paths.get("specs", "graphql-config-with-invalid-introspection-url.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
+        String[] args = {clientConfig("invalidIntrospectionUrl").toString(), "-o", this.tmpDir.toString()};
         ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
         GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
         new CommandLine(graphqlCmd).parseArgs(args);
@@ -918,11 +810,40 @@ public class GraphqlCmdTest extends GraphqlTest {
         }
     }
 
+    @Test(description = "Test that a missing client document is reported by its path")
+    public void testExecuteWithMissingDocument() throws IOException {
+        Path config = clientConfig("missingDocument");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+        String output = run(exitCaptor, config.toString(), "-o", this.tmpDir.toString());
+        Assert.assertTrue(output.contains(String.format("GraphQL document \"%s\" does not exist.",
+                config.resolveSibling("missing.graphql"))), output);
+        Assert.assertEquals(exitCaptor.getExitCode(), 1, output);
+        Assert.assertFalse(Files.exists(this.tmpDir.resolve("client.bal")), output);
+    }
+
+    @Test(description = "Test that a missing client schema file is reported by its path")
+    public void testExecuteWithMissingClientSchema() throws IOException {
+        Path config = clientConfig("missingSchema");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+        String output = run(exitCaptor, config.toString(), "-o", this.tmpDir.toString());
+        Assert.assertTrue(output.contains(String.format(MESSAGE_MISSING_SCHEMA_FILE,
+                config.resolveSibling("missing.graphql"))), output);
+        Assert.assertEquals(exitCaptor.getExitCode(), 1, output);
+        Assert.assertFalse(Files.exists(this.tmpDir.resolve("client.bal")), output);
+    }
+
+    @Test(description = "Test that a YAML config file is not a supported input in client mode")
+    public void testExecuteWithYamlConfigInClientMode() throws IOException {
+        Path yaml = Files.writeString(this.tmpDir.resolve("graphql.config.yaml"), "");
+        ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
+        String output = run(exitCaptor, yaml.toString(), "-o", this.tmpDir.toString(), "--mode", "client");
+        Assert.assertTrue(output.contains(String.format(MESSAGE_FOR_INVALID_FILE_EXTENSION, yaml)), output);
+        assertInvalidTarget(output, exitCaptor);
+    }
+
     @Test(description = "Test generating a client for a mutation that returns a scalar")
     public void testExecuteWithScalarMutation() {
-        Path graphqlConfigYaml =
-                resourceDir.resolve(Paths.get("specs", "graphql-schema-with-unsupported-operations.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
+        String[] args = {clientConfig("scalarMutation").toString(), "-o", this.tmpDir.toString()};
         ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
         GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
         new CommandLine(graphqlCmd).parseArgs(args);
@@ -943,9 +864,7 @@ public class GraphqlCmdTest extends GraphqlTest {
 
     @Test(description = "Test the error message for a subscription, which is not supported yet")
     public void testExecuteWithSubscription() {
-        Path graphqlConfigYaml =
-                resourceDir.resolve(Paths.get("specs", "graphql-schema-with-subscription.yaml"));
-        String[] args = {graphqlConfigYaml.toString(), "-o", this.tmpDir.toString()};
+        String[] args = {clientConfig("subscription").toString(), "-o", this.tmpDir.toString()};
         ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
         GraphqlCmd graphqlCmd = new GraphqlCmd(printStream, tmpDir, exitCaptor);
         new CommandLine(graphqlCmd).parseArgs(args);
@@ -1075,9 +994,8 @@ public class GraphqlCmdTest extends GraphqlTest {
     public void testClientGenerationOutsidePackage() throws IOException {
         Path outputPath = Files.createTempDirectory("no-package");
         try {
-            Path graphqlConfigYaml = resourceDir.resolve(Paths.get("specs", "graphql.config.yaml"));
             ExitCodeCaptor exitCaptor = new ExitCodeCaptor();
-            String output = run(exitCaptor, graphqlConfigYaml.toString(), "-o", outputPath.toString());
+            String output = run(exitCaptor, validClientConfig().toString(), "-o", outputPath.toString());
             Assert.assertTrue(output.contains(notAPackage(outputPath)), output);
             assertInvalidTarget(output, exitCaptor);
             Assert.assertFalse(Files.exists(outputPath.resolve("client.bal")), output);
